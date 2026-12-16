@@ -1,21 +1,11 @@
-# ESP32 BPM Detector
+# esp32-bpm
 
-Real-time BPM detector on an ESP32. Early prototype for a handheld tool for vinyl DJs and a larger DJ controller/mixer project.
-
-## Status
-
-- [x] PlatformIO toolchain and upload
-- [x] SH1106 OLED on I²C
-- [ ] Analog input circuit (3.5 mm jack to ADC)
-- [ ] ADC sampling
-- [ ] BPM detection
-- [ ] BPM on Display 1, source and signal level on Display 2
-- [ ] Source select button
+Real-time BPM detector on an ESP32. Early prototype for a larger DJ controller/mixer.
 
 ## Hardware
 
 - Inland ESP32-WROOM-32E dev board
-- Hosyond 1.3" SH1106 128×64 I²C OLED
+- Hosyond 1.3" SH1106 128x64 I2C OLED
 - Breadboard and jumper wires
 
 ## Wiring
@@ -27,7 +17,9 @@ Real-time BPM detector on an ESP32. Early prototype for a handheld tool for viny
 | SCK  | GPIO22 |
 | SDA  | GPIO21 |
 
-The screen is powered from 3V3. The ESP32's GPIO pins are not 5 V tolerant.
+Power the OLED from 3V3. ESP32 GPIO pins are not 5 V tolerant.
+
+The analog audio input is documented in [docs/circuit.md](docs/circuit.md).
 
 ## Build and upload
 
@@ -51,9 +43,9 @@ Then log out and back in.
 - `platformio.ini`: environments and library dependencies
 - `src/main.cpp`: firmware entry point
 
-## Roadmap
+## Docs
 
-- Analog input: mix L/R, AC-couple, bias to the ADC midpoint, attenuate, protect
-- Beat detection kept separate from hardware code so it can be reused on a Teensy 4.1
-- Second display and a button for input source
-- Later: mic input, battery power, custom PCB
+- [Roadmap](docs/roadmap.md): v0.1 scope, stages, what's out of scope
+- [Input circuit](docs/circuit.md)
+- [Hardware on hand](docs/hardware.md)
+- [Build log](docs/log.md)
