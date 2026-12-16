@@ -12,3 +12,9 @@
 
 - Moved to Claude Code. Added `CLAUDE.md`, docs, and [hardware.md](hardware.md).
 - Removed the `uno` environment from `platformio.ini`.
+
+## 2026-12-16: Stage 1 done
+
+- B10K pot on GPIO34 (outer pins to 3V3 and GND via breadboard rails, wiper to GPIO34). Screen moved to the rails too.
+- Raw reads 0-4095. `analogReadMilliVolts` reads about 142-3145 mV end to end (ADC dead zones at both ends).
+- Mid-position reading matches the multimeter.
