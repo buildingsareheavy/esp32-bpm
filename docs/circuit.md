@@ -1,0 +1,66 @@
+# Input circuit
+
+3.5 mm jack -> conditioning -> ESP32 ADC1 (GPIO34).
+
+## Why each part exists
+
+- **ADC:** reads 0-3.3 V as 0-4095. It can't read negative voltage.
+- **Bias (R4, R5):** splits 3.3 V in half so silence rests at 1.65 V (about 2048). Audio wiggles around that.
+- **C1:** passes the wiggle, blocks the source's DC.
+- **VR1:** volume knob. Keeps the signal inside the ADC window.
+- **R1:** fixed series resistor so the worst-case source can't overdrive the pin even with VR1 fully up.
+- **R3, D1, D2:** backup protection. D1 and D2 shunt excess voltage to the 3.3 V or GND rail. R3 limits the current.
+- **C2:** smooths noise and helps the ADC sample cleanly.
+
+## Connections
+
+1. Tip -> R1 -> VR1 pin 1
+2. VR1 pin 3 -> GND
+3. VR1 wiper (pin 2) -> C1 negative (striped side)
+4. C1 positive -> node B
+5. R4: 3V3 -> node B. R5: node B -> GND
+6. Node B -> R3 -> GPIO34
+7. At GPIO34: C2 -> GND
+8. D1: anode at GPIO34, cathode (banded end) at 3V3
+9. D2: anode at GND, cathode (banded end) at GPIO34
+10. Sleeve -> GND
+11. Ring unconnected in v0.1
+
+Node A = junction of R1 and VR1 pin 1. Node B = junction of C1, R4, R5 and R3.
+
+R2 is skipped on purpose: it was the Ring mixing resistor, dropped for v0.1.
+
+## Parts
+
+| Ref | Value | Notes |
+| --- | ----- | ----- |
+| R1 | 22k | |
+| VR1 | 10k linear pot | confirm the value printed on the pot |
+| C1 | 10 uF electrolytic | + at node B |
+| R4, R5 | 100k each | |
+| R3 | 1k | |
+| C2 | 100 nF ceramic | |
+| D1, D2 | 1N4148 | tested at 555 mV in diode mode |
+
+## Voltage math
+
+Worst case assumed: 5 V peak (3.5 Vrms) from a DJ headphone out. Verify with the multimeter before connecting real gear.
+
+- **Bias:** 3.3 x 100k / 200k = 1.65 V.
+- **Worst case, VR1 fully up:** A = 5 x 10k / (22k + 10k) = 1.56 V peak. The 50k bias loads it slightly, giving about 1.4 V peak at B. That gives 0.25-3.05 V at the pin, so no clamping.
+- **Quiet source, VR1 fully up:** 0.2 V peak gives about 0.055 V at B, roughly 70 ADC counts. Turn the source up if needed.
+- **ADC usable range:** about 0.15-2.45 V at 11 dB attenuation. Aim for roughly +/-0.8 V around 1.65 V.
+- **High-pass corner:** 1 / (2 pi x 50k x 10 uF) = 0.3 Hz. Bias settles in about 2 s after power-up (time constant 0.5 s).
+- **Low-pass corner:** set by C2 charging through R3 plus the source impedance at B. About 1.6 kHz with VR1 at minimum, about 200 Hz with VR1 fully up (R3 + 22k||10k = 7.9k). Fine for kick detection.
+- **Load on the source:** R1 + VR1 = 32k. Trivial for a headphone amp.
+- **Diodes:** 1N4148 clamps about 0.5 V past the rails, so the pin could reach about 3.8 V in a fault. They are a backup only. BAT43 would clamp tighter.
+
+## Before connecting anything
+
+1. Measure the source: multimeter on AC volts, Tip to Sleeve, max volume, a low test tone (60-100 Hz; cheap meters read low at higher frequencies), nothing else connected. Multiply the reading by 1.41 to get peak volts. If it's above 5 V peak, redo the math.
+2. Build on the breadboard with R3 not connected to GPIO34.
+3. Turn VR1 fully down (wiper at GND).
+4. Power only 3V3 and GND from the ESP32. Check these with the multimeter:
+   - DC at node B: 1.65 V.
+   - DC at the GPIO34 side of R3: 1.65 V.
+5. Connect GPIO34. Play the source at low volume and raise VR1 slowly.
