@@ -18,3 +18,11 @@
 - B10K pot on GPIO34 (outer pins to 3V3 and GND via breadboard rails, wiper to GPIO34). Screen moved to the rails too.
 - Raw reads 0-4095. `analogReadMilliVolts` reads about 142-3145 mV end to end (ADC dead zones at both ends).
 - Mid-position reading matches the multimeter.
+
+## 2026-12-16: Stage 2 done
+
+- Bias divider built: R4/R5 100k from rails to node B, R3 1k to GPIO34, C2 100 nF at the pin.
+- Idle reads about 1640-1710 mV, raw about 1870-1900. Raw isn't linear, so 1.65 V isn't 2048; use mV.
+- Rail measures 3.28 V. Meter reads node B as 1.56 V because its ~1 MΩ input loads the 50k node.
+- C2 made no visible difference at 10 readings/s. Expected to matter at full sample rate (stage 4).
+- Tip: press probes onto metal (pins, wire ends, resistor legs), not into breadboard holes.

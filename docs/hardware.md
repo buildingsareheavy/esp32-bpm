@@ -6,7 +6,7 @@
 - Breadboards, dupont wires, alligator clips
 - Rotary encoders, push buttons
 - Potentiometers, linear (B), assorted values B1k to B1M
-- Multimeter
+- Multimeter (about 1 MΩ input on DC volts, so it reads high-resistance nodes low, e.g. 1.56 V at the 50k bias node instead of 1.65 V)
 - 2x 3.5 mm stereo panel-mount jacks (Tip/Ring/Sleeve lugs), 1x male-to-male 3.5 mm cable
 - Resistors: 1k, 1.2k, 4.7k, 10k, 22k, 47k, 100k, 120k
 - Capacitors: 10 uF electrolytic (63 V), 100 nF ceramic

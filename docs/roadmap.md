@@ -5,7 +5,7 @@
 Tip-only (left channel) mono input from a 3.5 mm jack, sources at line or headphone level (laptop, MacBook, iPhone, Tascam).
 
 - [x] 1. Read a pot as a DC voltage on GPIO34 over serial
-- [ ] 2. Add the bias divider; idle reads about 2048
+- [x] 2. Add the bias divider; idle reads about 1650 mV (raw about 1885)
 - [ ] 3. Add the full input circuit ([circuit.md](circuit.md)); feed in laptop or Tascam audio at low volume and view samples in the Serial Plotter
 - [ ] 4. Write `bpm_detector.h/.cpp` (no Arduino includes) and test it on tracks of known BPM
 - [ ] 5. Show the BPM on OLED 1
