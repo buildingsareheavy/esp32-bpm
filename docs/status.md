@@ -18,7 +18,7 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 - Screen about 20 fps. Tempo estimate takes about 3.4 ms.
 
 ### Not yet verified
-- Beat dot fix (now predicted from tempo, was flashing on noise): uploaded, **user has not checked it**.
+- Beat dot (predicted from tempo): confirmed by user, flashes on the beat.
 - Some earlier "idle" readings were polluted by leftover `speaker-test` tones (now stopped). Ctrl+C stops it.
 - Only one known-BPM track tested.
 
@@ -34,9 +34,10 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 1. **PC test bench with real songs** (agreed, started).
    - Done: `tools/tracks.txt`, `tools/fetch_tracks.sh`, `test-audio/` (git-ignored). Downloads go to files so the PC and ESP32 get identical audio.
    - **Blocked:** yt-dlp 2025.12.08 got HTTP 403. Proposed `yt-dlp -U`; **user has not answered**. If still failing it may need a JS runtime (ask before installing). fetch_tracks.sh has not completed a run.
-   - To write: `tools/bench/` program that feeds `test-audio/*.raw` (8 kHz mono s16le) through BpmDetector and reports BPM over time. Listed BPMs in tracks.txt are from memory: verify them.
+   - Done: `tools/bench/` (`bench.cpp`, `run.sh`). `tools/bench/run.sh` runs all downloaded tracks; checked on a synthetic 128 BPM click (reads 128.0). One track with per-0.5 s output: `.pio/bench/bench test-audio/<name>.raw <bpm> -v`.
+   - Listed BPMs in tracks.txt are from memory: verify them.
    - Then play tracks with `ffplay -nodisp -autoexit` and compare with `tools/serial_check.py`.
-2. Check the beat dot on hardware.
+2. Beat dot: checked, OK.
 3. Pioneer-style ranges: 70-139 / 91-180 / 70-180 (currently fixed 80-180). Fixes half/double errors.
 4. Steadier readout: change the number only when the new value holds.
 5. Multi-band onset detection (kick + mid + high) for tracks without a steady kick.
