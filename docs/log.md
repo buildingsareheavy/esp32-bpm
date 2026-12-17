@@ -26,3 +26,12 @@
 - Rail measures 3.28 V. Meter reads node B as 1.56 V because its ~1 MΩ input loads the 50k node.
 - C2 made no visible difference at 10 readings/s. Expected to matter at full sample rate (stage 4).
 - Tip: press probes onto metal (pins, wire ends, resistor legs), not into breadboard holes.
+
+## 2026-12-17: Stage 3 done
+
+- Full input circuit built (rows 25-45): D1/D2 at the GPIO34 row, B10K pot as VR1 (clockwise = louder), 22k R1, 10 uF C1, jack Tip/Sleeve via alligator clips.
+- Linux headphone out at full volume: 1.6 Vrms on the meter (about 2.3 V peak). Safe.
+- Firmware prints min/max mV per 20 ms window. Idle 1650 mV.
+- 120 BPM house from YouTube, laptop max, pot fully up: about 1330-1980 mV, no clipping. Smaller than the +/-800 mV target but usable.
+- `tools/serial_check.py` (rough autocorrelation of the envelope) found 120 BPM.
+- Teleplot works but the default view is hard to read; reading the port with the script is easier for checks.

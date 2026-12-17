@@ -22,9 +22,15 @@ void setup() {
   u8g2.sendBuffer();
 }
 
+// Every 20 ms, print the lowest and highest mV seen in that window.
+// Silence: both ~1650. Audio: they spread apart. Teleplot format (">name:value").
 void loop() {
-  int raw = analogRead(AUDIO_PIN);
-  int mv = analogReadMilliVolts(AUDIO_PIN);
-  Serial.printf("raw:%d mV:%d\n", raw, mv);
-  delay(100);
+  int lo = 9999, hi = 0;
+  uint32_t start = millis();
+  while (millis() - start < 20) {
+    int mv = analogReadMilliVolts(AUDIO_PIN);
+    if (mv < lo) lo = mv;
+    if (mv > hi) hi = mv;
+  }
+  Serial.printf(">min:%d\n>max:%d\n", lo, hi);
 }

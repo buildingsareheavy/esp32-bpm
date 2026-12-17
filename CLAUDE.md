@@ -10,7 +10,8 @@ New to electronics (frontend web dev background). Briefly explain circuit concep
 - Plain-English plan before code or wiring. One stage at a time; wait for me to confirm it works on hardware.
 - You write the code. After each change, summarize what changed per file and why.
 - I may edit files myself (e.g. fonts, layout). Re-read before editing; don't revert my changes.
-- Terse. Explain decisions only when they matter. No over-engineering, abstractions or extra dependencies.
+- Terse and simple. Explain decisions only when they matter.
+- Wiring/hardware steps: short numbered lists, one connection per line, "X → Y" with exact pins, rows and rails. No extra prose. No over-engineering, abstractions or extra dependencies.
 - Don't assume parts or wiring I haven't confirmed. Check electrical safety before I connect anything to the ESP32.
 - Never commit or push unless I say so. At sensible points, remind me and propose a commit message.
 - After a stage: add a dated entry to docs/log.md, tick docs/roadmap.md, then suggest a commit.
@@ -24,4 +25,5 @@ New to electronics (frontend web dev background). Briefly explain circuit concep
 `pio` is not on PATH; use `~/.platformio/penv/bin/pio`.
 - Build: `~/.platformio/penv/bin/pio run`
 - I upload and run the serial monitor myself unless I ask otherwise.
+- Check live serial data: `~/.platformio/penv/bin/python tools/serial_check.py /dev/ttyUSB0` (ask me to close Teleplot/monitor first).
 - From stage 4: unit-test bpm_detector on the PC with a `native` env (`pio test -e native`).
