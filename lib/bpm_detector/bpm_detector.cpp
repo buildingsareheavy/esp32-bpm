@@ -12,7 +12,9 @@ const int kLocalFrames = 20;         // +-100 ms: an onset must stand out from t
 const float kSlowTie = 0.96f;    // how close the half tempo must score to win a half/double tie
 const float kMaxOnset = 0.7f;       // one hit counts at most this much, so a sudden jump (music
                                     // starting) doesn't drown out the beats for the next 8 s
-const int kMinFrames = 400;          // 2 s of history before the first estimate
+const int kGuessFrames = 300;        // 1.5 s of history before an early guess
+const int kMinFrames = 400;          // 2 s before an estimate counts towards a lock
+const int kForgetFrames = 400;       // 2 s of silence = a new song; shorter gaps are part of the music
 const float kSearchDownTo = 70;      // tempos found below minBpm are doubled
 const int kSmoothFrames = 2;         // +-10 ms: lets beats that are a little early or late still line up
 const float kAgree = 0.03f;         // estimates within 3% count as the same tempo
@@ -111,6 +113,9 @@ void BpmDetector::addFrame(float e) {
   onset_[pos_] = std::fmin(o, kMaxOnset);
   pos_ = (pos_ + 1) % kFrames;
   if (count_ < kFrames) count_++;
+  // after a long silence, forget the history, so the next song starts fresh
+  silentFrames_ = fullAvg_ < silenceRms_ * silenceRms_ ? silentFrames_ + 1 : 0;
+  if (silentFrames_ >= kForgetFrames) count_ = 0;
 
   // predicted beats, only while locked
   frameCount_++;
@@ -189,7 +194,7 @@ float BpmDetector::peakNear(int lag, float* value) const {
 float BpmDetector::estimate(float* confidence) {
   *confidence = 0;
   const int n = snapCount_;
-  if (n < kMinFrames) return 0;
+  if (n < kGuessFrames) return 0;
 
   // keep only what rises above the local average
   float sum = 0;
@@ -288,6 +293,7 @@ bool BpmDetector::process() {
     agreed_ = 0;
     memory_ = 0;
     misses_ = 0;
+    guess_ = 0;
     return bpm_ != old;
   }
 
@@ -296,6 +302,7 @@ bool BpmDetector::process() {
   confidence_ = conf;
 
   if (est == 0 || conf < kMinConfidence) {
+    guess_ = 0;
     if (++misses_ >= kMissesToUnlock) {
       if (bpm_ > 0 && agreed_ >= kEstablished) memory_ = bpm_;
       bpm_ = 0;
@@ -304,6 +311,11 @@ bool BpmDetector::process() {
     return bpm_ != old;
   }
   misses_ = 0;
+
+  if (bpm_ == 0) {
+    guess_ = est;
+    if (snapCount_ < kMinFrames) return false;  // too little to lock on yet
+  }
 
   if (bpm_ > 0 && close(est, bpm_)) {
     bpm_ += (est - bpm_) * 0.1f;  // same tempo: ease towards it

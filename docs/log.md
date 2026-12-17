@@ -56,3 +56,9 @@
 - R1 changed 22k -> 4.7k (about 2x signal).
 - Better onset clean-up for weaker rhythms; tempo estimate moved to core 0.
 - Fixed slow first lock (about 8 s -> 2.5 s) and Silverio reading 107 instead of 158.
+
+## 2026-12-17: Stages 4 and 5 done (v0.1)
+
+- Added a faint, blinking early guess; history now clears after 2 s of silence.
+- Found the sampling rate could drop to 7433 Hz (BPM 7.5% high) with some code layouts; the ADC is now read straight from its registers.
+- User signed off v0.1.

@@ -35,6 +35,7 @@ public:
   bool process();
 
   float bpm() const { return bpm_; }                // 0 = not locked
+  float guess() const { return bpm_ > 0 ? 0 : guess_; }  // early, unconfirmed tempo while not locked
   bool holding() const { return bpm_ > 0 && misses_ > 0; }  // no clear beat now; showing the last BPM
   float confidence() const { return confidence_; }  // 0..1, last estimate's strength
   bool beat();  // true once per beat while locked, in time with the kicks (for a beat indicator)
@@ -82,6 +83,7 @@ private:
   float acCache_[kFrames / 2 + 8] = {};  // autocorrelation by lag, valid when acValid_ is set
   bool acValid_[kFrames / 2 + 8] = {};
   int pos_ = 0, count_ = 0, workN_ = 0;
+  int silentFrames_ = 0;
   long frameCount_ = 0;
   double nextBeat_ = 0;  // frame number of the next predicted beat
   int snapCount_ = 0;    // the snapshot: frames in it, the frame it was taken at, loudness
@@ -92,7 +94,7 @@ private:
   bool beat_ = false;
 
   // result
-  float bpm_ = 0, confidence_ = 0;
+  float bpm_ = 0, confidence_ = 0, guess_ = 0;
   float candidate_ = 0;
   int candidateCount_ = 0, misses_ = 0;
   int agreed_ = 0;     // estimates that have confirmed the locked tempo

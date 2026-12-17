@@ -1,5 +1,6 @@
 // Sampling on core 1 (loop). Screen (displayTask) and tempo estimate (tempoTask) on core 0.
 #include <Arduino.h>
+#include <soc/sens_struct.h>
 
 #include "bpm_detector.h"
 #include "display.h"
@@ -27,10 +28,21 @@ void tempoTask(void*) {
     updateUs = micros() - t;
     portENTER_CRITICAL(&sharedLock);
     shared.bpm = detector.bpm();
+    shared.guess = detector.guess();
     shared.holding = detector.holding();
     portEXIT_CRITICAL(&sharedLock);
     tempoBusy = false;
   }
+}
+
+// One ADC1 reading straight from the hardware registers. analogRead() goes through a large driver
+// that runs from flash; with an unlucky code layout it was too slow for 8 kHz. analogRead() must
+// have been called once first, to set up the pin.
+static inline int IRAM_ATTR readAudio() {
+  SENS.sar_meas_start1.meas1_start_sar = 0;
+  SENS.sar_meas_start1.meas1_start_sar = 1;
+  while (!SENS.sar_meas_start1.meas1_done_sar) {}
+  return SENS.sar_meas_start1.meas1_data_sar;
 }
 
 void displayTask(void*) {
@@ -79,7 +91,7 @@ void loop() {
   uint32_t now = micros();
   worstGap = max(worstGap, now - lastRead);
   lastRead = now;
-  int r = analogRead(AUDIO_PIN);
+  int r = readAudio();
   int raw = max(min(r, prev1), min(max(r, prev1), prev2));
   prev2 = prev1;
   prev1 = r;
@@ -125,7 +137,7 @@ void loop() {
       tempoBusy = true;
       xTaskNotifyGive(tempoHandle);
     }
-    Serial.printf(">bpm:%.2f\n>conf:%.2f\n>level:%d\n>rate:%lu\n", detector.bpm(), detector.confidence(),
+    Serial.printf(">guess:%.2f\n>bpm:%.2f\n>conf:%.2f\n>level:%d\n>rate:%lu\n", detector.guess(), detector.bpm(), detector.confidence(),
                   shared.levelPct, (unsigned long)rate);
     Serial.printf(">rms:%.1f\n>bass:%.1f\n>drawms:%lu\n>updus:%lu\n>gapus:%lu\n", sqrtf(sumSq / max(sumCount, 1)),
                   detector.bassRms(), (unsigned long)drawMs, (unsigned long)updateUs,

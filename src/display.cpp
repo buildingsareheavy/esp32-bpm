@@ -20,13 +20,23 @@ void displayDraw(const Status& s, uint32_t nowMs) {
   char buf[8];
   u8g2.clearBuffer();
 
-  // BPM; blinks while holding (no clear beat right now)
-  bool show = !s.holding || (nowMs / 500) % 2 == 0;
+  // BPM: solid = locked, blinking = holding the last value, faint and blinking = early guess
+  bool guessing = s.bpm <= 0 && s.guess > 0;
+  bool show = true;
+  if (s.holding) show = (nowMs / 500) % 2 == 0;
+  if (guessing) show = (nowMs / 250) % 2 == 0;
   if (s.bpm > 0) snprintf(buf, sizeof buf, "%.1f", s.bpm);
+  else if (guessing) snprintf(buf, sizeof buf, "%.1f", s.guess);
   else snprintf(buf, sizeof buf, "---");
   if (show) {
     u8g2.setFont(u8g2_font_logisoso22_tn);
     u8g2.drawStr(0, 23, buf);
+    if (guessing) {  // the screen is 1-bit, so "faint" = erase every other pixel
+      u8g2.setDrawColor(0);
+      for (int y = 0; y < 24; y++)
+        for (int x = y & 1; x < 100; x += 2) u8g2.drawPixel(x, y);
+      u8g2.setDrawColor(1);
+    }
   }
   u8g2.setFont(u8g2_font_6x10_tr);
   u8g2.drawStr(105, 9, "BPM");

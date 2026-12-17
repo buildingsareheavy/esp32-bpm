@@ -136,6 +136,25 @@ void test_doubles_tempo_just_below_range() {
   TEST_ASSERT_FLOAT_WITHIN(0.5f, 158, d.bpm());
 }
 
+// The unconfirmed guess must show up before the lock, and go away once locked or silent.
+void test_guess_comes_before_lock() {
+  BpmDetector d(FS);
+  d.setSilenceRms(25);
+  silence(d, 3, 8);
+  std::normal_distribution<float> noise(0, 8);
+  int guessAt = -1, lockAt = -1;
+  for (int i = 0; i < 6 * FS; i++) {
+    float k = std::fmod(i / FS, 60.0f / 128);
+    d.addSample(CENTER + 400 * std::sin(2 * 3.14159f * 55 * k) * std::exp(-k / 0.08f) + noise(rng));
+    if (i % 2000 != 1999) continue;
+    d.update();
+    if (guessAt < 0 && d.guess() > 0) guessAt = i;
+    if (lockAt < 0 && d.bpm() > 0) lockAt = i;
+  }
+  TEST_ASSERT_TRUE(guessAt >= 0 && lockAt > guessAt);
+  TEST_ASSERT_EQUAL_FLOAT(0, d.guess());
+}
+
 // Once locked, beat() fires once per beat, shortly after each kick starts.
 void test_beat_flag_follows_kicks() {
   BpmDetector d(FS);
@@ -185,6 +204,7 @@ int main() {
   RUN_TEST(test_locks_quickly_after_silence);
   RUN_TEST(test_doubles_tempo_just_below_range);
   RUN_TEST(test_ignores_short_related_tempo);
+  RUN_TEST(test_guess_comes_before_lock);
   RUN_TEST(test_beat_flag_follows_kicks);
   RUN_TEST(test_no_beats_in_silence);
   return UNITY_END();

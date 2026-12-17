@@ -6,6 +6,7 @@ const int WAVE_COLS = 128;  // one column per 20 ms -> 2.56 s on screen
 
 struct Status {
   float bpm = 0;          // 0 = no lock
+  float guess = 0;        // early, unconfirmed tempo (only while bpm is 0)
   bool holding = false;   // no clear beat right now; showing the last BPM
   uint32_t lastBeatMs = 0;
   uint8_t levelPct = 0;   // peak input vs. ADC headroom, 0-100
