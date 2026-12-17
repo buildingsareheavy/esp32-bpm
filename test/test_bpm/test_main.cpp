@@ -81,7 +81,7 @@ void test_follows_tempo_change() {
 
 void test_unlocks_when_music_stops() {
   BpmDetector d(FS);
-  d.setSilenceRms(5);
+  d.setSilenceRms(25);  // same as the firmware
   play(d, 128, 10, 400);
   TEST_ASSERT_FLOAT_WITHIN(0.5f, 128, d.bpm());
   silence(d, 6, 8);
@@ -95,6 +95,29 @@ void test_holds_bpm_through_breakdown() {
   silence(d, 9, 60);  // loud but no kick
   TEST_ASSERT_FLOAT_WITHIN(0.5f, 128, d.bpm());
   TEST_ASSERT_TRUE(d.holding());
+}
+
+// No kick or bass at all, only short mid-range hits (like a snare): the mid band must carry it.
+void test_locks_without_bass() {
+  BpmDetector d(FS);
+  std::normal_distribution<float> noise(0, 8);
+  float beat = 60.0f / 100;
+  for (int i = 0; i < 15 * FS; i++) {
+    float k = std::fmod(i / FS, beat);
+    d.addSample(CENTER + 200 * std::sin(2 * 3.14159f * 600 * k) * std::exp(-k / 0.05f) + noise(rng));
+    if (i % 4000 == 3999) d.update();
+  }
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 100, d.bpm());
+}
+
+// A few seconds of a rhythm at 4/5 of the tempo (as in the "Levels" breakdown) must not move it.
+void test_ignores_short_related_tempo() {
+  BpmDetector d(FS);
+  play(d, 125, 10, 400);
+  play(d, 100, 6, 400);
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 125, d.bpm());
+  play(d, 100, 14, 400);  // it stays: a real change after all
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 100, d.bpm());
 }
 
 // Once locked, beat() fires once per beat, shortly after each kick starts.
@@ -142,6 +165,8 @@ int main() {
   RUN_TEST(test_follows_tempo_change);
   RUN_TEST(test_unlocks_when_music_stops);
   RUN_TEST(test_holds_bpm_through_breakdown);
+  RUN_TEST(test_locks_without_bass);
+  RUN_TEST(test_ignores_short_related_tempo);
   RUN_TEST(test_beat_flag_follows_kicks);
   RUN_TEST(test_no_beats_in_silence);
   return UNITY_END();

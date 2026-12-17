@@ -42,3 +42,11 @@
 - Built with -O2. Median-of-3 filter removes ADC spikes (about +/-500 counts).
 - "One More Time" read 122.9 on hardware.
 - Started a real-song test bench; track download blocked (yt-dlp out of date). See [status.md](status.md).
+
+## 2026-12-17: Stage 4, real-song testing
+
+- Updated yt-dlp; added the PC bench (`tools/bench/`) and ran seven full tracks.
+- Added mid and high band onsets; silence is now judged on the whole signal. Still D.R.E. went from no lock to 93.4.
+- Fixed a false 100.8 in the "Levels" breakdown (4/5 of 126): related tempos now need ~8 s to take over.
+- Board matches the bench on Levels, One More Time and Still D.R.E.; idle reads no BPM.
+- Still weak: breakbeats and drum and bass.

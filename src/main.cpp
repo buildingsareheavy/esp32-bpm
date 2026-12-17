@@ -34,7 +34,7 @@ void displayTask(void*) {
 void setup() {
   Serial.begin(115200);
   analogSetAttenuation(ADC_11db);  // ~0-3.1 V range; docs/circuit.md assumes this
-  detector.setSilenceRms(20);      // raw counts; idle bass ~6.5, music ~60
+  detector.setSilenceRms(25);      // raw counts, whole signal; idle ~12
   xTaskCreatePinnedToCore(displayTask, "display", 4096, nullptr, 1, nullptr, 0);
 }
 

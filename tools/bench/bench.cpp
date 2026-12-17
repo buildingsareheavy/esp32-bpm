@@ -13,7 +13,8 @@
 static const int FS = 8000;
 static const float CENTER = 1885;  // ESP32 idle raw reading
 static const float PEAK = 300;     // track peak in ADC counts (measured: music is 9-22% of full scale)
-static const float SILENCE = 20;   // same as main.cpp
+static const float SILENCE = 25;   // same as main.cpp
+static const float NOISE = 11;     // idle noise RMS on the board, ADC counts
 
 int main(int argc, char** argv) {
   if (argc < 2) {
@@ -44,7 +45,9 @@ int main(int argc, char** argv) {
   int updates = 0, near = 0;
   int prev1 = CENTER, prev2 = CENTER;
   for (size_t i = 0; i < s.size(); i++) {
-    int r = (int)std::lround(CENTER + s[i] * PEAK / peak);
+    float noise = -6;  // sum of 12 uniform numbers: close to Gaussian, variance 1
+    for (int k = 0; k < 12; k++) noise += std::rand() / (float)RAND_MAX;
+    int r = (int)std::lround(CENTER + s[i] * PEAK / peak + NOISE * noise);
     int raw = std::max(std::min(r, prev1), std::min(std::max(r, prev1), prev2));  // median of 3
     prev2 = prev1;
     prev1 = r;

@@ -4,23 +4,29 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 
 ## Where we are
 - Stages 1-3 done and committed.
-- Stage 4 (BPM detector) **in progress**: code written, 14 PC tests pass, firmware builds and is uploaded to the ESP32.
-- Stage 5 (BPM on screen): screen code already written and running; not signed off.
+- Stage 4 (BPM detector): multi-band version committed, 16 PC tests pass, uploaded to the ESP32. **Waiting for user sign-off.**
+- Stage 5 (BPM on screen): screen code running; not signed off.
 
 ### What the firmware does now
-- Samples GPIO34 at 8000 Hz (median-of-3 spike filter). Detector in `lib/bpm_detector/`, screen in `src/display.cpp` (its own task on core 0).
+- Samples GPIO34 at 8000 Hz (median-of-3 spike filter). Detector in `lib/bpm_detector/` (bass + mid + high onsets), screen in `src/display.cpp` (its own task on core 0).
+- Silence = whole-signal RMS below 25 counts (idle is ~13). Beat dot uses bass onsets only.
+- A tempo at a simple ratio (4/5, 2/3, 1/2...) of an established lock needs ~8 s to replace it.
 - Screen: BPM (`---` = no lock, blinking = holding last value), beat dot, 2.5 s waveform, input level bar with % / CLIP.
 - Serial: Teleplot-format lines (`lo hi bpm conf level rate rms bass drawms updus`).
 
-### Measured on hardware
-- Daft Punk "One More Time": settles at 122.9 (listed ~123), range 121.6-123.2. Rate exactly 8000.
-- Idle after fixes: no false BPM, IN about 4%. Music: IN 9-22% (signal is low even at full laptop volume, still works).
-- Screen about 20 fps. Tempo estimate takes about 3.4 ms.
+### Measured (bench on full tracks; board spot checks)
+| Track | Listed (from memory) | Reads | Time locked |
+|---|---|---|---|
+| I Feel Love | ? | 126.7 | 92% |
+| One More Time | 123 | 122.9 (board too) | 52% (filtered intro, long breakdown) |
+| Levels | 126 | 126.0 (board too) | 72% |
+| Sandstorm | 136 | 136.1 | 67% |
+| Still D.R.E. | 93 | 93.4 (board too) | 60% |
+| Firestarter | 141 | 141.5 | 1% (breakbeat) |
+| Hold Your Colour | 174 | 87 / 116 / 174 | 69% locked, mostly wrong |
 
-### Not yet verified
-- Beat dot (predicted from tempo): confirmed by user, flashes on the beat.
-- Some earlier "idle" readings were polluted by leftover `speaker-test` tones (now stopped). Ctrl+C stops it.
-- Only one known-BPM track tested.
+- Tempo estimate takes about 4.4 ms. Screen about 20 fps.
+- Beat dot confirmed by user (before the multi-band change).
 
 ## What the user asked for
 - BPM and audio waveform on the screen in real time. (done, needs sign-off)
@@ -31,18 +37,18 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 - Test songs: Claude picks them. The user suggested Donna Summer "I Feel Love" first.
 
 ## Next steps, in order
-1. **PC test bench with real songs** (agreed, started).
-   - Done: `tools/tracks.txt`, `tools/fetch_tracks.sh`, `test-audio/` (git-ignored). Downloads go to files so the PC and ESP32 get identical audio.
-   - **Blocked:** yt-dlp 2025.12.08 got HTTP 403. Proposed `yt-dlp -U`; **user has not answered**. If still failing it may need a JS runtime (ask before installing). fetch_tracks.sh has not completed a run.
-   - Done: `tools/bench/` (`bench.cpp`, `run.sh`). `tools/bench/run.sh` runs all downloaded tracks; checked on a synthetic 128 BPM click (reads 128.0). One track with per-0.5 s output: `.pio/bench/bench test-audio/<name>.raw <bpm> -v`.
-   - Listed BPMs in tracks.txt are from memory: verify them.
-   - Then play tracks with `ffplay -nodisp -autoexit` and compare with `tools/serial_check.py`.
-2. Beat dot: checked, OK.
-3. Pioneer-style ranges: 70-139 / 91-180 / 70-180 (currently fixed 80-180). Fixes half/double errors.
-4. Steadier readout: change the number only when the new value holds.
-5. Multi-band onset detection (kick + mid + high) for tracks without a steady kick.
-6. Better beat tracking (BTrack-style) if the dot is still off.
-7. Sign off stages 4 and 5, tick roadmap, tag `v0.1`.
+1. User checks on hardware: BPM with their own music, beat dot, screen. Then sign off stages 4 and 5, tick roadmap, tag `v0.1`.
+2. BPM range select (70-139 / 91-180 / 70-180) with a button or encoder. Needs wiring. Bench: 91-180 helps Hold Your Colour (46% correct vs 21%), 70-139 suits slower music. `BpmDetector` already takes min/max.
+3. TAP button.
+4. Weak spots: breakbeats (Firestarter), drum and bass (Hold Your Colour), slow first lock on filtered intros.
+5. Verify the listed BPMs in `tools/tracks.txt`.
+
+Steadier readout: not needed so far (locked readings vary by about 0.1-0.3).
+
+## Test bench
+- `tools/fetch_tracks.sh` downloads `tools/tracks.txt` into `test-audio/` (git-ignored). Uses yt-dlp with Node; occasional 403, rerun.
+- `tools/bench/run.sh` runs all tracks. Per 0.5 s: `.pio/bench/bench test-audio/<name>.raw <bpm> -v`.
+- On the board: `ffplay -nodisp -autoexit -ss 40 test-audio/<name>.webm` while running `tools/serial_check.py`.
 
 ## Research summary
 - Pioneer DJM counters: selectable ranges above; flash when they can't count for 2 s; tap tempo fallback. Algorithm unpublished.
