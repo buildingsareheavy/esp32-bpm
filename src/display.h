@@ -1,0 +1,18 @@
+// OLED screen: BPM, live waveform, input level. Drawn from its own task on core 0.
+#pragma once
+#include <stdint.h>
+
+const int WAVE_COLS = 128;  // one column per 20 ms -> 2.56 s on screen
+
+struct Status {
+  float bpm = 0;          // 0 = no lock
+  bool holding = false;   // no clear beat right now; showing the last BPM
+  uint32_t lastBeatMs = 0;
+  uint8_t levelPct = 0;   // peak input vs. ADC headroom, 0-100
+  bool clipping = false;  // input hit the ADC limits in the last second
+  int16_t lo[WAVE_COLS] = {}, hi[WAVE_COLS] = {};  // waveform min/max per column, raw counts from center
+  uint8_t head = 0;       // next column to write (= oldest)
+};
+
+void displayBegin();
+void displayDraw(const Status& s, uint32_t nowMs);

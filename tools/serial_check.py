@@ -1,27 +1,32 @@
-# Record 10 s of ">min:/>max:" serial lines from the ESP32 and summarize level, clipping and a rough BPM.
-# Usage: ~/.platformio/penv/bin/python tools/serial_check.py /dev/ttyUSB0   (close Teleplot / serial monitor first)
-import serial, time, sys
+# Record the ESP32's Teleplot-style serial lines (">name:value") and summarize them.
+# Usage: ~/.platformio/penv/bin/python tools/serial_check.py /dev/ttyUSB0 [seconds]
+# Close Teleplot / the serial monitor first (one program per port).
+import sys
+import time
+
+import serial
+
 port = sys.argv[1]
+seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 10
+
 s = serial.Serial()
-s.port = port; s.baudrate = 115200; s.timeout = 1
-s.dtr = False; s.rts = False
+s.port, s.baudrate, s.timeout = port, 115200, 1
+s.dtr = s.rts = False  # don't reset the board
 s.open()
-end = time.time() + 10
-lo, hi = [], []
+data = {}
+end = time.time() + seconds
 while time.time() < end:
     line = s.readline().decode(errors="ignore").strip()
-    if line.startswith(">min:"): lo.append(int(line[5:]))
-    elif line.startswith(">max:"): hi.append(int(line[5:]))
+    if line.startswith(">") and ":" in line:
+        key, _, val = line[1:].partition(":")
+        try:
+            data.setdefault(key, []).append(float(val))
+        except ValueError:
+            pass
 s.close()
-n = min(len(lo), len(hi)); lo, hi = lo[:n], hi[:n]
-print("windows:", n)
-if n:
-    sl, sh = sorted(lo), sorted(hi)
-    p = lambda a, q: a[int(q * (len(a) - 1))]
-    print("min line: lowest %d, 5%% %d, median %d" % (sl[0], p(sl, .05), p(sl, .5)))
-    print("max line: median %d, 95%% %d, highest %d" % (p(sh, .5), p(sh, .95), sh[-1]))
-    print("flat at floor (<=150mV):", sum(v <= 150 for v in lo), " at ceiling (>=3100):", sum(v >= 3100 for v in hi))
-    env = [h - l for h, l in zip(hi, lo)]
-    m = sum(env) / n; e = [x - m for x in env]
-    best = max(range(16, 38), key=lambda k: sum(e[i] * e[i + k] for i in range(n - k)))  # 0.32-0.74 s lags
-    print("swing median %d mV; strongest repeat every %d ms -> %.0f BPM" % (sorted(env)[n // 2], best * 20, 60000 / (best * 20)))
+
+for key, vals in data.items():
+    v = sorted(vals)
+    print(f"{key:6} n={len(v):4}  min {v[0]:8.2f}  median {v[len(v) // 2]:8.2f}  max {v[-1]:8.2f}  last {vals[-1]:8.2f}")
+if "bpm" in data:
+    print("bpm over time:", " ".join(f"{b:.1f}" for b in data["bpm"]))

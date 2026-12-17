@@ -35,3 +35,10 @@
 - 120 BPM house from YouTube, laptop max, pot fully up: about 1330-1980 mV, no clipping. Smaller than the +/-800 mV target but usable.
 - `tools/serial_check.py` (rough autocorrelation of the envelope) found 120 BPM.
 - Teleplot works but the default view is hard to read; reading the port with the script is easier for checks.
+
+## 2026-12-17: Stage 4 in progress
+
+- Added BPM detector (`lib/bpm_detector`), 14 PC tests, `native` env, and the screen (BPM, waveform, level, beat dot).
+- Built with -O2. Median-of-3 filter removes ADC spikes (about +/-500 counts).
+- "One More Time" read 122.9 on hardware.
+- Started a real-song test bench; track download blocked (yt-dlp out of date). See [status.md](status.md).

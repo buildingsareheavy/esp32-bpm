@@ -41,10 +41,15 @@ Then log out and back in.
 ## Layout
 
 - `platformio.ini`: environments and library dependencies
-- `src/main.cpp`: firmware entry point
+- `src/main.cpp`: sampling and main loop
+- `src/display.cpp`: OLED screen
+- `lib/bpm_detector/`: portable BPM detector
+- `test/`: PC unit tests (`pio test -e native`)
+- `tools/`: serial check and test-track scripts
 
 ## Docs
 
+- [Status](docs/status.md): where the project is and what's next
 - [Roadmap](docs/roadmap.md): v0.1 scope, stages, what's out of scope
 - [Input circuit](docs/circuit.md)
 - [Hardware on hand](docs/hardware.md)

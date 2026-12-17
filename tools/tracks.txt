@@ -1,0 +1,8 @@
+# name | YouTube URL or "ytsearch1:<query>" | listed BPM (approximate, from common listings; 0 = unknown)
+i-feel-love   | https://www.youtube.com/watch?v=yZBfry8bA0w             | 0
+one-more-time | ytsearch1:Daft Punk One More Time official audio         | 123
+levels        | ytsearch1:Avicii Levels official audio                   | 126
+sandstorm     | ytsearch1:Darude Sandstorm official audio                | 136
+still-dre     | ytsearch1:Dr. Dre Still D.R.E. official audio            | 93
+firestarter   | ytsearch1:The Prodigy Firestarter official audio         | 141
+hold-your-colour | ytsearch1:Pendulum Hold Your Colour official audio    | 174

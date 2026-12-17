@@ -10,6 +10,8 @@ Tip-only (left channel) mono input from a 3.5 mm jack, sources at line or headph
 - [ ] 4. Write `bpm_detector.h/.cpp` (no Arduino includes) and test it on tracks of known BPM
 - [ ] 5. Show the BPM on OLED 1
 
+Current progress and next steps: [status.md](status.md).
+
 Tag the commit `v0.1` when all five work.
 
 ## Not in v0.1
@@ -18,7 +20,10 @@ Tag the commit `v0.1` when all five work.
 - 3.5 mm passthrough
 - DJ gear input
 - Source select button
-- Rotary encoder controls
+- Rotary encoder controls (BPM range, menu)
+- TAP button
+- Beat LED
+- MIDI clock out
 - Mic module
 - LiPo battery with boost converter
 - Custom PCB

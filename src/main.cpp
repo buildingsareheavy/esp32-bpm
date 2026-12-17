@@ -1,36 +1,120 @@
+// Sampling + BPM detection on core 1 (loop), screen on core 0 (displayTask).
 #include <Arduino.h>
-#include <U8g2lib.h>
+
+#include "bpm_detector.h"
+#include "display.h"
 
 const int AUDIO_PIN = 34;  // ADC1; input-only pin
+const uint32_t SAMPLE_RATE = 8000;
+const uint32_t PERIOD_US = 1000000 / SAMPLE_RATE;  // 125 us
+const int COLUMN_SAMPLES = SAMPLE_RATE / 50;       // 20 ms per waveform column
+const int CLIP_LOW = 20, CLIP_HIGH = 4075;         // raw values at the ADC limits
 
-U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
+BpmDetector detector(SAMPLE_RATE);
+
+Status shared;  // written here, copied by the display task
+portMUX_TYPE sharedLock = portMUX_INITIALIZER_UNLOCKED;
+volatile uint32_t drawMs = 0;  // how long the last screen update took
+uint32_t updateUs = 0;         // how long the last tempo estimate took
+
+void displayTask(void*) {
+  displayBegin();
+  Status s;
+  for (;;) {
+    portENTER_CRITICAL(&sharedLock);
+    s = shared;
+    portEXIT_CRITICAL(&sharedLock);
+    uint32_t t = millis();
+    displayDraw(s, millis());
+    drawMs = millis() - t;
+    vTaskDelay(pdMS_TO_TICKS(10));  // ~20 fps (drawing takes ~37 ms); also lets core 0's idle task run (watchdog)
+  }
+}
 
 void setup() {
   Serial.begin(115200);
   analogSetAttenuation(ADC_11db);  // ~0-3.1 V range; docs/circuit.md assumes this
-
-  u8g2.setI2CAddress(0x3C * 2);
-  u8g2.begin();
-  u8g2.setPowerSave(0);
-  u8g2.setContrast(255);
-
-  // Static screen for now, so drawing doesn't slow down the readings.
-  u8g2.clearBuffer();
-  u8g2.drawFrame(0, 0, 128, 64);
-  u8g2.setFont(u8g2_font_ncenB14_tr);
-  u8g2.drawStr(10, 38, "BPM 128");
-  u8g2.sendBuffer();
+  detector.setSilenceRms(20);      // raw counts; idle bass ~6.5, music ~60
+  xTaskCreatePinnedToCore(displayTask, "display", 4096, nullptr, 1, nullptr, 0);
 }
 
-// Every 20 ms, print the lowest and highest mV seen in that window.
-// Silence: both ~1650. Audio: they spread apart. Teleplot format (">name:value").
 void loop() {
-  int lo = 9999, hi = 0;
-  uint32_t start = millis();
-  while (millis() - start < 20) {
-    int mv = analogReadMilliVolts(AUDIO_PIN);
-    if (mv < lo) lo = mv;
-    if (mv > hi) hi = mv;
+  static uint32_t next = micros();
+  static float center = analogRead(AUDIO_PIN);  // tracks the ~1.65 V resting level
+  static int colLo = 4095, colHi = 0, colCount = 0;
+  static int levelHold = 0;  // peak deviation, decays slowly
+  static uint32_t clipUntil = 0, beatMs = 0;
+  static int prev1 = center, prev2 = center;  // last two readings, for the spike filter
+  static uint32_t samples = 0, rate = 0, rateStart = millis(), lastUpdate = millis();
+  static float sumSq = 0;  // for the overall RMS readout
+  static int sumCount = 0;
+
+  // wait for the next sample slot. After a short stall we catch up (keeps the rate exact);
+  // only after a long one (>100 ms) do we give up on the missed samples.
+  while ((int32_t)(micros() - next) < 0) {}
+  next += PERIOD_US;
+  if ((int32_t)(micros() - next) > 100000) next = micros();
+
+  // median of the last 3 readings: removes the ESP32 ADC's single-sample spikes
+  int r = analogRead(AUDIO_PIN);
+  int raw = max(min(r, prev1), min(max(r, prev1), prev2));
+  prev2 = prev1;
+  prev1 = r;
+  samples++;
+  detector.addSample(raw);
+  if (detector.beat()) beatMs = millis();
+
+  center += (raw - center) * 0.0001f;  // ~1 s time constant
+  sumSq += (raw - center) * (raw - center);
+  sumCount++;
+  if (raw < colLo) colLo = raw;
+  if (raw > colHi) colHi = raw;
+  if (raw <= CLIP_LOW || raw >= CLIP_HIGH) clipUntil = millis() + 1000;
+
+  // every 20 ms: one waveform column + level
+  if (++colCount == COLUMN_SAMPLES) {
+    int lo = colLo - (int)center, hi = colHi - (int)center;
+    int dev = max(-lo, hi);
+    levelHold = max(dev, levelHold * 15 / 16);
+    int headroom = min((int)center, 4095 - (int)center);
+    uint8_t pct = min(100, levelHold * 100 / max(headroom, 1));
+
+    portENTER_CRITICAL(&sharedLock);
+    shared.lo[shared.head] = lo;
+    shared.hi[shared.head] = hi;
+    shared.head = (shared.head + 1) % WAVE_COLS;
+    shared.levelPct = pct;
+    shared.clipping = millis() < clipUntil;
+    shared.lastBeatMs = beatMs;
+    portEXIT_CRITICAL(&sharedLock);
+
+    Serial.printf(">lo:%d\n>hi:%d\n", lo, hi);
+    colLo = 4095;
+    colHi = 0;
+    colCount = 0;
   }
-  Serial.printf(">min:%d\n>max:%d\n", lo, hi);
+
+  // every 0.5 s: re-estimate tempo, report
+  if (millis() - lastUpdate >= 500) {
+    lastUpdate += 500;
+    uint32_t t = micros();
+    detector.update();
+    updateUs = micros() - t;
+    portENTER_CRITICAL(&sharedLock);
+    shared.bpm = detector.bpm();
+    shared.holding = detector.holding();
+    portEXIT_CRITICAL(&sharedLock);
+    Serial.printf(">bpm:%.2f\n>conf:%.2f\n>level:%d\n>rate:%lu\n", detector.bpm(), detector.confidence(),
+                  shared.levelPct, (unsigned long)rate);
+    Serial.printf(">rms:%.1f\n>bass:%.1f\n>drawms:%lu\n>updus:%lu\n", sqrtf(sumSq / max(sumCount, 1)),
+                  detector.bassRms(), (unsigned long)drawMs, (unsigned long)updateUs);
+    sumSq = 0;
+    sumCount = 0;
+  }
+
+  if (millis() - rateStart >= 1000) {
+    rate = samples;
+    samples = 0;
+    rateStart += 1000;
+  }
 }

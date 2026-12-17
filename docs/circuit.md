@@ -30,6 +30,23 @@ Node A = junction of R1 and VR1 pin 1. Node B = junction of C1, R4, R5 and R3.
 
 R2 is skipped on purpose: it was the Ring mixing resistor, dropped for v0.1.
 
+## As built on the breadboard
+
+Screen and power use rows 1-24. Rails: red = 3V3, blue = GND. All parts on one side of the center gap.
+
+| Where | What is in it |
+| --- | --- |
+| row 25 (node B) | R4 from red rail, R5 to blue rail, R3 to row 30, wire from row 45 |
+| row 30 | R3, C2 to blue rail, D1 to red rail (band at rail), D2 to blue rail (band at row 30), wire to GPIO34 |
+| row 35 | R1 (to row 42), jack Tip (alligator clip + jumper) |
+| rows 40 / 41 / 42 | VR1 left / middle / right pin |
+| row 40 | wire to blue rail |
+| row 41 | C1 striped (-) leg; C1 + leg in row 45 |
+| row 45 | wire to row 25 |
+| blue rail | jack Sleeve |
+
+Clockwise on VR1 = louder.
+
 ## Parts
 
 | Ref | Value | Notes |
