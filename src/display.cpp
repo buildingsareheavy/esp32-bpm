@@ -20,18 +20,23 @@ void displayDraw(const Status& s, uint32_t nowMs) {
   char buf[8];
   u8g2.clearBuffer();
 
-  // BPM: solid = locked, blinking = holding the last value, faint and blinking = early guess
-  bool guessing = s.bpm <= 0 && s.guess > 0;
-  bool show = true;
-  if (s.holding) show = (nowMs / 500) % 2 == 0;
-  if (guessing) show = (nowMs / 250) % 2 == 0;
-  if (s.bpm > 0) snprintf(buf, sizeof buf, "%.1f", s.bpm);
-  else if (guessing) snprintf(buf, sizeof buf, "%.1f", s.guess);
-  else snprintf(buf, sizeof buf, "---");
-  if (show) {
+  // BPM: solid = locked (or tapped). Faint and blinking = not confirmed: an early guess, or
+  // the last value while there is no clear beat.
+  char big[12];
+  bool faint = false;
+  if (nowMs < s.showRangeUntil) snprintf(big, sizeof big, "%d-%d", s.rangeMin, s.rangeMax);
+  else if (s.tapBpm > 0) snprintf(big, sizeof big, "%.1f", s.tapBpm);
+  else if (s.bpm > 0) {
+    snprintf(big, sizeof big, "%.1f", s.bpm);
+    faint = s.holding;
+  } else if (s.guess > 0) {
+    snprintf(big, sizeof big, "%.1f", s.guess);
+    faint = true;
+  } else snprintf(big, sizeof big, "---");
+  if (!faint || (nowMs / 300) % 2 == 0) {
     u8g2.setFont(u8g2_font_logisoso22_tn);
-    u8g2.drawStr(0, 23, buf);
-    if (guessing) {  // the screen is 1-bit, so "faint" = erase every other pixel
+    u8g2.drawStr(0, 23, big);
+    if (faint) {  // the screen is 1-bit, so "faint" = erase every other pixel
       u8g2.setDrawColor(0);
       for (int y = 0; y < 24; y++)
         for (int x = y & 1; x < 100; x += 2) u8g2.drawPixel(x, y);
@@ -39,7 +44,7 @@ void displayDraw(const Status& s, uint32_t nowMs) {
     }
   }
   u8g2.setFont(u8g2_font_6x10_tr);
-  u8g2.drawStr(105, 9, "BPM");
+  u8g2.drawStr(105, 9, s.tapBpm > 0 ? "TAP" : "BPM");
   if (nowMs - s.lastBeatMs < 100) u8g2.drawDisc(113, 17, 4);
 
   // waveform

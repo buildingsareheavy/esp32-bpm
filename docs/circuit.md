@@ -47,6 +47,15 @@ Screen and power use rows 1-24. Rails: red = 3V3, blue = GND. All parts on one s
 
 Clockwise on VR1 = louder.
 
+## Buttons (after v0.1)
+
+4-leg tactile buttons across the center gap; use two diagonal legs. No resistors: the ESP32's internal pull-ups are used.
+
+| Button | Signal leg | Other (diagonal) leg |
+| --- | --- | --- |
+| RANGE | row 50 -> GPIO25 | row 52 -> blue rail |
+| TAP | row 56 -> GPIO26 | row 58 -> blue rail |
+
 ## Parts
 
 | Ref | Value | Notes |

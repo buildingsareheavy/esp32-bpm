@@ -4,7 +4,9 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 
 ## Where we are
 - **v0.1 done**: stages 1-5 signed off by the user on 2026-12-17, tagged `v0.1`.
-- Next: pick the first post-v0.1 item with the user (suggested: a button for BPM range).
+- **In progress (not committed): RANGE and TAP buttons.** Code uploaded (`src/buttons.cpp`, GPIO25/26), 20 PC tests pass; user is wiring them ([circuit.md](circuit.md)). Buttons themselves untested.
+- RANGE cycles 80-180 -> 70-139 -> 91-180. TAP: 4+ taps set the tempo (label TAP), hold 1 s for automatic.
+- Display: every unconfirmed number (early guess or holding) is now faint and blinking, and stays until silence.
 
 ### What the firmware does
 - Samples GPIO34 at 8000 Hz by reading the ADC registers directly (`readAudio()` in `src/main.cpp`), median-of-3 spike filter. **Don't go back to `analogRead()` in the sampling loop**: with an unlucky code layout it fell to 7433 Hz and every BPM read 7.5% high. Check serial `rate` after firmware changes.

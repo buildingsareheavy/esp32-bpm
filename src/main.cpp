@@ -3,6 +3,7 @@
 #include <soc/sens_struct.h>
 
 #include "bpm_detector.h"
+#include "buttons.h"
 #include "display.h"
 
 const int AUDIO_PIN = 34;  // ADC1; input-only pin
@@ -64,6 +65,7 @@ void setup() {
   Serial.begin(115200);
   analogSetAttenuation(ADC_11db);  // ~0-3.1 V range; docs/circuit.md assumes this
   detector.setSilenceRms(25);      // raw counts, whole signal; idle ~12
+  buttonsBegin();
   // higher priority than the screen, so an estimate isn't slowed by drawing
   xTaskCreatePinnedToCore(tempoTask, "tempo", 4096, nullptr, 2, &tempoHandle, 0);
   xTaskCreatePinnedToCore(displayTask, "display", 4096, nullptr, 1, nullptr, 0);
@@ -78,6 +80,9 @@ void loop() {
   static int prev1 = center, prev2 = center;  // last two readings, for the spike filter
   static uint32_t samples = 0, rate = 0, rateStart = millis(), lastUpdate = millis();
   static uint32_t lastRead = micros(), worstGap = 0;  // longest time between two samples
+  static Controls controls;
+  static bool rangeChanged = false;  // waiting to be given to the detector
+  static uint32_t showRangeUntil = 0;
   static float sumSq = 0;  // for the overall RMS readout
   static int sumCount = 0;
 
@@ -106,6 +111,22 @@ void loop() {
   if (raw > colHi) colHi = raw;
   if (raw <= CLIP_LOW || raw >= CLIP_HIGH) clipUntil = millis() + 1000;
 
+  // buttons, every 1 ms
+  if (samples % 8 == 0 && buttonsPoll(controls, millis())) {
+    rangeChanged = true;
+    showRangeUntil = millis() + 1500;
+  }
+  // the detector may only be changed while no estimate is running
+  if (rangeChanged && !tempoBusy) {
+    detector.setRange(RANGES[controls.range].min, RANGES[controls.range].max);
+    rangeChanged = false;
+    portENTER_CRITICAL(&sharedLock);
+    shared.bpm = 0;
+    shared.guess = 0;
+    shared.holding = false;
+    portEXIT_CRITICAL(&sharedLock);
+  }
+
   // every 20 ms: one waveform column + level
   if (++colCount == COLUMN_SAMPLES) {
     int lo = colLo - (int)center, hi = colHi - (int)center;
@@ -121,6 +142,14 @@ void loop() {
     shared.levelPct = pct;
     shared.clipping = millis() < clipUntil;
     shared.lastBeatMs = beatMs;
+    if (controls.tapBpm > 0) {  // the beat dot follows the taps
+      uint32_t period = 60000 / controls.tapBpm;
+      shared.lastBeatMs = millis() - (millis() - controls.tapMs) % period;
+    }
+    shared.tapBpm = controls.tapBpm;
+    shared.rangeMin = RANGES[controls.range].min;
+    shared.rangeMax = RANGES[controls.range].max;
+    shared.showRangeUntil = showRangeUntil;
     portEXIT_CRITICAL(&sharedLock);
 
     Serial.printf(">lo:%d\n>hi:%d\n", lo, hi);
@@ -137,6 +166,7 @@ void loop() {
       tempoBusy = true;
       xTaskNotifyGive(tempoHandle);
     }
+    Serial.printf(">tap:%.1f\n>range:%d\n", controls.tapBpm, RANGES[controls.range].min);
     Serial.printf(">guess:%.2f\n>bpm:%.2f\n>conf:%.2f\n>level:%d\n>rate:%lu\n", detector.guess(), detector.bpm(), detector.confidence(),
                   shared.levelPct, (unsigned long)rate);
     Serial.printf(">rms:%.1f\n>bass:%.1f\n>drawms:%lu\n>updus:%lu\n>gapus:%lu\n", sqrtf(sumSq / max(sumCount, 1)),

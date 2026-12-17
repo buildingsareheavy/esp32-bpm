@@ -36,12 +36,10 @@ bool related(float est, float bpm) {
 }  // namespace
 
 BpmDetector::BpmDetector(float sampleRate, float minBpm, float maxBpm)
-    : minBpm_(minBpm), maxBpm_(maxBpm) {
+{
   hop_ = (int)(sampleRate * 0.005f + 0.5f);
   frameRate_ = sampleRate / hop_;
-  lagMin_ = (int)std::floor(frameRate_ * 60 / maxBpm);
-  lagMax_ = (int)std::ceil(frameRate_ * 60 / minBpm);
-  lagSlow_ = (int)std::ceil(frameRate_ * 60 / std::fmin(minBpm, kSearchDownTo));
+  setRange(minBpm, maxBpm);
 
   // 150 Hz low-pass biquad (RBJ cookbook, Q = 0.707)
   float w0 = 2 * kPi * 150 / sampleRate;
@@ -59,6 +57,16 @@ BpmDetector::BpmDetector(float sampleRate, float minBpm, float maxBpm)
   midHpK_ = 1 - std::exp(-2 * kPi * 200 / sampleRate);
   midLpK_ = 1 - std::exp(-2 * kPi * 1200 / sampleRate);
   highA_ = std::exp(-2 * kPi * 2250 / sampleRate);
+}
+
+void BpmDetector::setRange(float minBpm, float maxBpm) {
+  minBpm_ = minBpm;
+  maxBpm_ = maxBpm;
+  lagMin_ = (int)std::floor(frameRate_ * 60 / maxBpm);
+  lagMax_ = (int)std::ceil(frameRate_ * 60 / minBpm);
+  lagSlow_ = (int)std::ceil(frameRate_ * 60 / std::fmin(minBpm, kSearchDownTo));
+  bpm_ = guess_ = memory_ = candidate_ = 0;
+  candidateCount_ = agreed_ = misses_ = 0;
 }
 
 void BpmDetector::addSample(float x) {
@@ -302,9 +310,9 @@ bool BpmDetector::process() {
   confidence_ = conf;
 
   if (est == 0 || conf < kMinConfidence) {
-    guess_ = 0;
     if (++misses_ >= kMissesToUnlock) {
       if (bpm_ > 0 && agreed_ >= kEstablished) memory_ = bpm_;
+      if (bpm_ > 0) guess_ = bpm_;  // still shown, as unconfirmed
       bpm_ = 0;
       candidateCount_ = 0;
     }

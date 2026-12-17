@@ -19,6 +19,10 @@ class BpmDetector {
 public:
   explicit BpmDetector(float sampleRate, float minBpm = 80, float maxBpm = 180);
 
+  // Change the tempo range. Drops the lock but keeps the history, so it re-locks quickly.
+  // Don't call while process() is running.
+  void setRange(float minBpm, float maxBpm);
+
   // Call once per sample, at sampleRate. Any unit; DC is removed.
   void addSample(float x);
 
@@ -35,7 +39,7 @@ public:
   bool process();
 
   float bpm() const { return bpm_; }                // 0 = not locked
-  float guess() const { return bpm_ > 0 ? 0 : guess_; }  // early, unconfirmed tempo while not locked
+  float guess() const { return bpm_ > 0 ? 0 : guess_; }  // last unconfirmed tempo while not locked
   bool holding() const { return bpm_ > 0 && misses_ > 0; }  // no clear beat now; showing the last BPM
   float confidence() const { return confidence_; }  // 0..1, last estimate's strength
   bool beat();  // true once per beat while locked, in time with the kicks (for a beat indicator)

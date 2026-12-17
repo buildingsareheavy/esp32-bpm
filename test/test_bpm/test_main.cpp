@@ -155,6 +155,18 @@ void test_guess_comes_before_lock() {
   TEST_ASSERT_EQUAL_FLOAT(0, d.guess());
 }
 
+void test_range_change() {
+  BpmDetector d(FS);
+  play(d, 174, 12, 400);
+  d.setRange(70, 139);
+  TEST_ASSERT_EQUAL_FLOAT(0, d.bpm());
+  play(d, 174, 4, 400);
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 87, d.bpm());
+  d.setRange(91, 180);
+  play(d, 174, 4, 400);
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 174, d.bpm());
+}
+
 // Once locked, beat() fires once per beat, shortly after each kick starts.
 void test_beat_flag_follows_kicks() {
   BpmDetector d(FS);
@@ -205,6 +217,7 @@ int main() {
   RUN_TEST(test_doubles_tempo_just_below_range);
   RUN_TEST(test_ignores_short_related_tempo);
   RUN_TEST(test_guess_comes_before_lock);
+  RUN_TEST(test_range_change);
   RUN_TEST(test_beat_flag_follows_kicks);
   RUN_TEST(test_no_beats_in_silence);
   return UNITY_END();
