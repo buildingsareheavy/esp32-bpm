@@ -38,7 +38,7 @@ Screen and power use rows 1-24. Rails: red = 3V3, blue = GND. All parts on one s
 | --- | --- |
 | row 25 (node B) | R4 from red rail, R5 to blue rail, R3 to row 30, wire from row 45 |
 | row 30 | R3, C2 to blue rail, D1 to red rail (band at rail), D2 to blue rail (band at row 30), wire to GPIO34 |
-| row 35 | R1 (to row 42), jack Tip (alligator clip + jumper) |
+| row 35 | R1 4.7k (to row 42), jack Tip (alligator clip + jumper) |
 | rows 40 / 41 / 42 | VR1 left / middle / right pin |
 | row 40 | wire to blue rail |
 | row 41 | C1 striped (-) leg; C1 + leg in row 45 |
@@ -51,7 +51,7 @@ Clockwise on VR1 = louder.
 
 | Ref | Value | Notes |
 | --- | ----- | ----- |
-| R1 | 22k | |
+| R1 | 4.7k | |
 | VR1 | 10k linear pot | confirm the value printed on the pot |
 | C1 | 10 uF electrolytic | + at node B |
 | R4, R5 | 100k each | |
@@ -64,12 +64,13 @@ Clockwise on VR1 = louder.
 Worst case assumed: 5 V peak (3.5 Vrms) from a DJ headphone out. Verify with the multimeter before connecting real gear.
 
 - **Bias:** 3.3 x 100k / 200k = 1.65 V.
-- **Worst case, VR1 fully up:** A = 5 x 10k / (22k + 10k) = 1.56 V peak. The 50k bias loads it slightly, giving about 1.4 V peak at B. That gives 0.25-3.05 V at the pin, so no clamping.
-- **Quiet source, VR1 fully up:** 0.2 V peak gives about 0.055 V at B, roughly 70 ADC counts. Turn the source up if needed.
+- **Laptop at full volume (2.3 V peak), VR1 fully up:** about 1.5 V peak at B, so 0.15-3.15 V at the pin. No clamping.
+- **Worst case (5 V peak), VR1 fully up:** about 3.2 V peak at B, which the diodes clamp. **Turn VR1 down before connecting DJ gear or anything louder than a laptop.**
+- **Quiet source, VR1 fully up:** 0.2 V peak gives about 0.13 V at B, roughly 160 ADC counts. Turn the source up if needed.
 - **ADC usable range:** about 0.15-2.45 V at 11 dB attenuation. Aim for roughly +/-0.8 V around 1.65 V.
 - **High-pass corner:** 1 / (2 pi x 50k x 10 uF) = 0.3 Hz. Bias settles in about 2 s after power-up (time constant 0.5 s).
-- **Low-pass corner:** set by C2 charging through R3 plus the source impedance at B. About 1.6 kHz with VR1 at minimum, about 200 Hz with VR1 fully up (R3 + 22k||10k = 7.9k). Fine for kick detection.
-- **Load on the source:** R1 + VR1 = 32k. Trivial for a headphone amp.
+- **Low-pass corner:** set by C2 charging through R3 plus the source impedance at B. About 1.6 kHz with VR1 at minimum, about 380 Hz with VR1 fully up (R3 + 4.7k||10k = 4.2k). Fine for kick detection.
+- **Load on the source:** R1 + VR1 = 14.7k. Trivial for a headphone amp.
 - **Diodes:** 1N4148 clamps about 0.5 V past the rails, so the pin could reach about 3.8 V in a fault. They are a backup only. BAT43 would clamp tighter.
 
 ## Before connecting anything

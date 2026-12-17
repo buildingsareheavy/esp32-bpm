@@ -5,7 +5,8 @@
 //      snare, chords, vocals) and high (above ~2 kHz: hi-hats, claps).
 //   2. Follow each band's loudness with a smooth envelope; sample its log every 5 ms.
 //   3. Onset strength = how much louder it just got (rises only), bass + weighted mid and high.
-//   4. update(): find the delay at which the last ~8 s of onsets best repeats itself
+//   4. update(): keep only the onsets that stand out from their surroundings, smooth them,
+//      then find the delay at which the last ~8 s of onsets best repeats itself
 //      (autocorrelation). That delay is one beat. Refine it using the repeats at 2-8 beats.
 //   5. Smooth the result and only switch tempo when several estimates agree.
 //   6. While locked, find where in the beat the kicks (bass onsets only) land, and predict the next beats.
@@ -65,7 +66,8 @@ private:
   // onsets
   float onset_[kFrames] = {};      // all bands, for the tempo
   float bassOnset_[kFrames] = {};  // bass only, for the beat position
-  float work_[kFrames] = {};
+  float work_[kFrames] = {};  // cleaned-up copy of the onsets, used for the tempo
+  float raw_[kFrames] = {};   // scratch for cleaning it up
   float acCache_[kFrames / 2 + 8] = {};  // autocorrelation by lag, valid when acValid_ is set
   bool acValid_[kFrames / 2 + 8] = {};
   int pos_ = 0, count_ = 0, workN_ = 0;
@@ -77,5 +79,6 @@ private:
   float bpm_ = 0, confidence_ = 0;
   float candidate_ = 0;
   int candidateCount_ = 0, misses_ = 0;
-  int agreed_ = 0;  // estimates that have confirmed the locked tempo
+  int agreed_ = 0;     // estimates that have confirmed the locked tempo
+  float memory_ = 0;  // established tempo we lost the beat of; forgotten on silence
 };

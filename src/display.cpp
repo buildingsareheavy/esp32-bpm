@@ -46,7 +46,17 @@ void displayDraw(const Status& s, uint32_t nowMs) {
     u8g2.drawVLine(x, y1, y2 - y1 + 1);
   }
 
-  // input level: aim for roughly 30-70%
+  // input level: aim for roughly 30-70%. The bar is live; the number is the highest level of
+  // the last second, so it can be read.
+  static uint8_t shownPct = 0, peakPct = 0;
+  static uint32_t shownAt = 0;
+  if (s.levelPct > peakPct) peakPct = s.levelPct;
+  if (nowMs - shownAt >= 1000) {
+    shownPct = peakPct;
+    peakPct = 0;
+    shownAt = nowMs;
+  }
+
   u8g2.setFont(u8g2_font_5x7_tr);
   u8g2.drawStr(0, 63, "IN");
   u8g2.drawFrame(12, 57, 82, 7);
@@ -55,7 +65,7 @@ void displayDraw(const Status& s, uint32_t nowMs) {
   if (s.clipping) {
     if ((nowMs / 250) % 2 == 0) u8g2.drawStr(100, 63, "CLIP");
   } else {
-    snprintf(buf, sizeof buf, "%d%%", s.levelPct);
+    snprintf(buf, sizeof buf, "%d%%", shownPct);
     u8g2.drawStr(100, 63, buf);
   }
 

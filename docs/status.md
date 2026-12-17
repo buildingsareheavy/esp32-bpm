@@ -36,6 +36,16 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 - Claude may upload firmware and may play test audio from the terminal (yt-dlp / ffplay).
 - Test songs: Claude picks them. The user suggested Donna Summer "I Feel Love" first.
 
+## Latest round (2026-12-17)
+- User swapped R1 22k -> 4.7k: signal about 2x (IN 15-30% with music, 4-12% idle).
+- Detector now keeps only onsets above their local average, smooths them (+-10 ms), has a half/double tie-break, and remembers an established tempo across `---` gaps (forgotten on silence).
+- Bench time locked: Silverio 6 -> 56% (reads 107, **user should verify by tapping**), Flirts 93% (120.5), Pain 20 -> 50% (128, matches Beatport), Still D.R.E. 86%, Levels 84%, Firestarter 1 -> 51%.
+- Board: all three user songs get a reading. Silverio's first one came about 24 s into the clip; Pain dropped out again after ~10 s.
+- Regressions/limits: Sandstorm shows 91/109 for part of one section; Silverio shows 158 for ~9 s; Hold Your Colour still mostly wrong.
+- Tempo estimate now takes ~7 ms (was 4) and runs in the sampling loop, stalling sampling each 0.5 s. Move it to its own task.
+- Settings were tuned on the same 10 songs they are measured on; test new ones.
+- Screen: IN number now shows the peak of the last second.
+
 ## Next steps, in order
 1. User checks on hardware: BPM with their own music, beat dot, screen. Then sign off stages 4 and 5, tick roadmap, tag `v0.1`.
 2. BPM range select (70-139 / 91-180 / 70-180) with a button or encoder. Needs wiring. Bench: 91-180 helps Hold Your Colour (46% correct vs 21%), 70-139 suits slower music. `BpmDetector` already takes min/max.
