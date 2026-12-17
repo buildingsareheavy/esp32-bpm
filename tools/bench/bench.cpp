@@ -1,5 +1,5 @@
 // PC bench: feed an 8 kHz mono s16le file through BpmDetector, the way the firmware does.
-// Usage: bench <file.raw> [listed BPM, 0 = unknown] [-v]     (-v: print BPM every 0.5 s)
+// Usage: bench <file.raw> [listed BPM, 0 = unknown] [-v]     (-v: print BPM every 0.25 s)
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
     prev1 = r;
     d.addSample(raw);
 
-    if (i % (FS / 2) == FS / 2 - 1) {
+    if (i % (FS / 4) == FS / 4 - 1) {  // same rate as the firmware
       d.update();
       updates++;
       float t = (i + 1) / (float)FS;

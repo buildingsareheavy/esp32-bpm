@@ -1,4 +1,4 @@
-// Sampling + BPM detection on core 1 (loop), screen on core 0 (displayTask).
+// Sampling on core 1 (loop). Screen (displayTask) and tempo estimate (tempoTask) on core 0.
 #include <Arduino.h>
 
 #include "bpm_detector.h"
@@ -15,7 +15,23 @@ BpmDetector detector(SAMPLE_RATE);
 Status shared;  // written here, copied by the display task
 portMUX_TYPE sharedLock = portMUX_INITIALIZER_UNLOCKED;
 volatile uint32_t drawMs = 0;  // how long the last screen update took
-uint32_t updateUs = 0;         // how long the last tempo estimate took
+volatile uint32_t updateUs = 0;  // how long the last tempo estimate took
+TaskHandle_t tempoHandle;
+volatile bool tempoBusy = false;  // set by loop(), cleared by tempoTask when it is done
+
+void tempoTask(void*) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    uint32_t t = micros();
+    detector.process();
+    updateUs = micros() - t;
+    portENTER_CRITICAL(&sharedLock);
+    shared.bpm = detector.bpm();
+    shared.holding = detector.holding();
+    portEXIT_CRITICAL(&sharedLock);
+    tempoBusy = false;
+  }
+}
 
 void displayTask(void*) {
   displayBegin();
@@ -32,9 +48,12 @@ void displayTask(void*) {
 }
 
 void setup() {
+  Serial.setTxBufferSize(1024);  // so printing never makes sampling wait
   Serial.begin(115200);
   analogSetAttenuation(ADC_11db);  // ~0-3.1 V range; docs/circuit.md assumes this
   detector.setSilenceRms(25);      // raw counts, whole signal; idle ~12
+  // higher priority than the screen, so an estimate isn't slowed by drawing
+  xTaskCreatePinnedToCore(tempoTask, "tempo", 4096, nullptr, 2, &tempoHandle, 0);
   xTaskCreatePinnedToCore(displayTask, "display", 4096, nullptr, 1, nullptr, 0);
 }
 
@@ -46,6 +65,7 @@ void loop() {
   static uint32_t clipUntil = 0, beatMs = 0;
   static int prev1 = center, prev2 = center;  // last two readings, for the spike filter
   static uint32_t samples = 0, rate = 0, rateStart = millis(), lastUpdate = millis();
+  static uint32_t lastRead = micros(), worstGap = 0;  // longest time between two samples
   static float sumSq = 0;  // for the overall RMS readout
   static int sumCount = 0;
 
@@ -56,6 +76,9 @@ void loop() {
   if ((int32_t)(micros() - next) > 100000) next = micros();
 
   // median of the last 3 readings: removes the ESP32 ADC's single-sample spikes
+  uint32_t now = micros();
+  worstGap = max(worstGap, now - lastRead);
+  lastRead = now;
   int r = analogRead(AUDIO_PIN);
   int raw = max(min(r, prev1), min(max(r, prev1), prev2));
   prev2 = prev1;
@@ -94,20 +117,20 @@ void loop() {
     colCount = 0;
   }
 
-  // every 0.5 s: re-estimate tempo, report
-  if (millis() - lastUpdate >= 500) {
-    lastUpdate += 500;
-    uint32_t t = micros();
-    detector.update();
-    updateUs = micros() - t;
-    portENTER_CRITICAL(&sharedLock);
-    shared.bpm = detector.bpm();
-    shared.holding = detector.holding();
-    portEXIT_CRITICAL(&sharedLock);
+  // every 0.25 s: start a new tempo estimate, report (the values are from the previous one)
+  if (millis() - lastUpdate >= 250) {
+    lastUpdate += 250;
+    if (!tempoBusy) {
+      detector.snapshot();
+      tempoBusy = true;
+      xTaskNotifyGive(tempoHandle);
+    }
     Serial.printf(">bpm:%.2f\n>conf:%.2f\n>level:%d\n>rate:%lu\n", detector.bpm(), detector.confidence(),
                   shared.levelPct, (unsigned long)rate);
-    Serial.printf(">rms:%.1f\n>bass:%.1f\n>drawms:%lu\n>updus:%lu\n", sqrtf(sumSq / max(sumCount, 1)),
-                  detector.bassRms(), (unsigned long)drawMs, (unsigned long)updateUs);
+    Serial.printf(">rms:%.1f\n>bass:%.1f\n>drawms:%lu\n>updus:%lu\n>gapus:%lu\n", sqrtf(sumSq / max(sumCount, 1)),
+                  detector.bassRms(), (unsigned long)drawMs, (unsigned long)updateUs,
+                  (unsigned long)worstGap);
+    worstGap = 0;
     sumSq = 0;
     sumCount = 0;
   }

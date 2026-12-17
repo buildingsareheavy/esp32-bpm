@@ -12,6 +12,7 @@
 //   6. While locked, find where in the beat the kicks (bass onsets only) land, and predict the next beats.
 #pragma once
 
+#include <atomic>
 #include <cmath>
 
 class BpmDetector {
@@ -21,8 +22,17 @@ public:
   // Call once per sample, at sampleRate. Any unit; DC is removed.
   void addSample(float x);
 
-  // Call about twice a second. Re-estimates the tempo. Returns true if bpm() changed.
-  bool update();
+  // Call about four times a second (the hold times in the .cpp assume this). Re-estimates the tempo. Returns true if bpm() changed.
+  bool update() {
+    snapshot();
+    return process();
+  }
+
+  // The same in two steps, for when the estimate (slow) runs on another thread than
+  // addSample(): call snapshot() (fast) on the addSample() thread, then process() elsewhere.
+  // Don't call snapshot() again until process() has returned.
+  void snapshot();
+  bool process();
 
   float bpm() const { return bpm_; }                // 0 = not locked
   bool holding() const { return bpm_ > 0 && misses_ > 0; }  // no clear beat now; showing the last BPM
@@ -43,7 +53,7 @@ private:
   void alignBeats();
 
   float frameRate_;
-  int hop_, lagMin_, lagMax_;
+  int hop_, lagMin_, lagMax_, lagSlow_;  // lagSlow_: longest delay searched
   float minBpm_, maxBpm_;
 
   // filters
@@ -66,13 +76,19 @@ private:
   // onsets
   float onset_[kFrames] = {};      // all bands, for the tempo
   float bassOnset_[kFrames] = {};  // bass only, for the beat position
-  float work_[kFrames] = {};  // cleaned-up copy of the onsets, used for the tempo
+  float work_[kFrames] = {};  // snapshot of the onsets, then cleaned up for the tempo
+  float bassWork_[kFrames] = {};  // snapshot of the bass onsets
   float raw_[kFrames] = {};   // scratch for cleaning it up
   float acCache_[kFrames / 2 + 8] = {};  // autocorrelation by lag, valid when acValid_ is set
   bool acValid_[kFrames / 2 + 8] = {};
   int pos_ = 0, count_ = 0, workN_ = 0;
   long frameCount_ = 0;
   double nextBeat_ = 0;  // frame number of the next predicted beat
+  int snapCount_ = 0;    // the snapshot: frames in it, the frame it was taken at, loudness
+  long snapFrame_ = 0;
+  float snapEnergy_ = 0;
+  double alignedBeat_ = 0;                // new beat position from process()...
+  std::atomic<bool> hasAligned_{false};  // ...waiting for addSample() to pick it up
   bool beat_ = false;
 
   // result

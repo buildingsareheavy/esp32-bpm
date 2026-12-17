@@ -9,13 +9,17 @@ const float kMinConfidence = 0.30f;  // below this, an estimate is ignored (ESP3
 const float kBandWeight = 0.7f;      // mid and high onsets, relative to bass
 const float kBandFloor = 100;        // energy (RMS 10) added before the log, so noise makes no onsets
 const int kLocalFrames = 20;         // +-100 ms: an onset must stand out from this neighbourhood
-const float kSlowTie = 0.97f;    // how close the half tempo must score to win a half/double tie
+const float kSlowTie = 0.96f;    // how close the half tempo must score to win a half/double tie
+const float kMaxOnset = 0.7f;       // one hit counts at most this much, so a sudden jump (music
+                                    // starting) doesn't drown out the beats for the next 8 s
+const int kMinFrames = 400;          // 2 s of history before the first estimate
+const float kSearchDownTo = 70;      // tempos found below minBpm are doubled
 const int kSmoothFrames = 2;         // +-10 ms: lets beats that are a little early or late still line up
 const float kAgree = 0.03f;         // estimates within 3% count as the same tempo
-const int kMissesToUnlock = 16;     // ~8 s without a clear beat (e.g. a breakdown) -> "---"
+const int kMissesToUnlock = 32;     // ~8 s without a clear beat (e.g. a breakdown) -> "---"
 
-const int kEstablished = 16;         // a lock confirmed this many times (~8 s) is protected:
-const int kRatioSwitch = 16;         // it takes ~8 s of agreement to jump to a related tempo
+const int kEstablished = 32;         // a lock confirmed this many times (~8 s) is protected:
+const int kRatioSwitch = 32;         // it takes ~8 s of agreement to jump to a related tempo
 
 bool close(float a, float b) { return std::fabs(a - b) <= kAgree * b; }
 
@@ -35,6 +39,7 @@ BpmDetector::BpmDetector(float sampleRate, float minBpm, float maxBpm)
   frameRate_ = sampleRate / hop_;
   lagMin_ = (int)std::floor(frameRate_ * 60 / maxBpm);
   lagMax_ = (int)std::ceil(frameRate_ * 60 / minBpm);
+  lagSlow_ = (int)std::ceil(frameRate_ * 60 / std::fmin(minBpm, kSearchDownTo));
 
   // 150 Hz low-pass biquad (RBJ cookbook, Q = 0.707)
   float w0 = 2 * kPi * 150 / sampleRate;
@@ -96,19 +101,23 @@ void BpmDetector::addFrame(float e) {
   float o = l > prevLog_ ? l - prevLog_ : 0;
   prevLog_ = l;
 
-  bassOnset_[pos_] = o;
+  bassOnset_[pos_] = std::fmin(o, kMaxOnset);
 
   float m = std::log(midEnv_ + kBandFloor), h = std::log(highEnv_ + kBandFloor);
   if (m > prevMidLog_) o += kBandWeight * (m - prevMidLog_);
   if (h > prevHighLog_) o += kBandWeight * (h - prevHighLog_);
   prevMidLog_ = m;
   prevHighLog_ = h;
-  onset_[pos_] = o;
+  onset_[pos_] = std::fmin(o, kMaxOnset);
   pos_ = (pos_ + 1) % kFrames;
   if (count_ < kFrames) count_++;
 
   // predicted beats, only while locked
   frameCount_++;
+  if (hasAligned_.load()) {
+    nextBeat_ = alignedBeat_;
+    hasAligned_.store(false);
+  }
   if (bpm_ > 0 && frameCount_ >= nextBeat_) {
     beat_ = true;
     double period = 60 * frameRate_ / bpm_;
@@ -127,16 +136,18 @@ void BpmDetector::alignBeats() {
     float score = 0;
     for (int k = 0; k < 8; k++) {
       int back = off + (int)(k * period + 0.5);  // frames ago
-      if (back >= count_) break;
-      score += bassOnset_[(pos_ - 1 - back + 2 * kFrames) % kFrames];
+      if (back >= snapCount_) break;
+      score += bassWork_[snapCount_ - 1 - back];
     }
     if (score > bestScore) {
       bestScore = score;
       bestOffset = off;
     }
   }
-  nextBeat_ = (frameCount_ - 1 - bestOffset) + period;
-  while (nextBeat_ <= frameCount_) nextBeat_ += period;
+  double next = (snapFrame_ - 1 - bestOffset) + period;
+  while (next <= snapFrame_) next += period;
+  alignedBeat_ = next;
+  hasAligned_.store(true);
 }
 
 bool BpmDetector::beat() {
@@ -177,12 +188,8 @@ float BpmDetector::peakNear(int lag, float* value) const {
 
 float BpmDetector::estimate(float* confidence) {
   *confidence = 0;
-  const int n = count_;
-  if (n < 512) return 0;  // need ~2.5 s of history
-
-  // oldest-first copy
-  int start = (pos_ - n + kFrames) % kFrames;
-  for (int i = 0; i < n; i++) work_[i] = onset_[(start + i) % kFrames];
+  const int n = snapCount_;
+  if (n < kMinFrames) return 0;
 
   // keep only what rises above the local average
   float sum = 0;
@@ -220,7 +227,7 @@ float BpmDetector::estimate(float* confidence) {
   int best = 0;
   float bestVal = 0;
   float prev = ac(lagMin_ - 1), cur = ac(lagMin_);
-  for (int lag = lagMin_; lag <= lagMax_; lag++) {
+  for (int lag = lagMin_; lag <= lagSlow_; lag++) {
     float next = ac(lag + 1);
     if (cur > prev && cur >= next && cur > bestVal) {
       best = lag;
@@ -231,7 +238,7 @@ float BpmDetector::estimate(float* confidence) {
   }
   if (best == 0) return 0;
   // half/double tie: if the slower tempo (twice the delay) matches about as well, take it
-  if (2 * best <= lagMax_) {
+  if (2 * best <= lagSlow_) {
     float slow;
     int lag2 = (int)(peakNear(2 * best, &slow) + 0.5f);
     if (slow >= kSlowTie * bestVal) {
@@ -239,7 +246,8 @@ float BpmDetector::estimate(float* confidence) {
       bestVal = std::fmax(slow, bestVal);
     }
   }
-  *confidence = bestVal / zero;
+  // long delays overlap less of the history; correct for that, or short histories score too low
+  *confidence = bestVal / zero * n / (n - best);
 
   // fine: the same beat repeats at 2..8 beats; fit one lag through all of them
   float v;
@@ -256,12 +264,24 @@ float BpmDetector::estimate(float* confidence) {
   lag = num / den;
 
   float bpm = 60 * frameRate_ / lag;
+  if (bpm < minBpm_ && 2 * bpm <= maxBpm_) bpm *= 2;
   return (bpm >= minBpm_ && bpm <= maxBpm_) ? bpm : 0;
 }
 
-bool BpmDetector::update() {
+void BpmDetector::snapshot() {
+  snapCount_ = count_;
+  snapFrame_ = frameCount_;
+  snapEnergy_ = fullAvg_;
+  int start = (pos_ - count_ + kFrames) % kFrames;  // oldest first
+  for (int i = 0; i < count_; i++) {
+    work_[i] = onset_[(start + i) % kFrames];
+    bassWork_[i] = bassOnset_[(start + i) % kFrames];
+  }
+}
+
+bool BpmDetector::process() {
   float old = bpm_;
-  if (std::sqrt(fullAvg_) < silenceRms_) {  // silence: unlock right away
+  if (std::sqrt(snapEnergy_) < silenceRms_) {  // silence: unlock right away
     bpm_ = 0;
     confidence_ = 0;
     candidateCount_ = 0;
@@ -286,11 +306,11 @@ bool BpmDetector::update() {
   misses_ = 0;
 
   if (bpm_ > 0 && close(est, bpm_)) {
-    bpm_ += (est - bpm_) * 0.2f;  // same tempo: ease towards it
+    bpm_ += (est - bpm_) * 0.1f;  // same tempo: ease towards it
     candidateCount_ = 0;
     agreed_++;
   } else {
-    // different tempo: switch once it repeats (2 times from unlocked, 3 when locked,
+    // different tempo: switch once it repeats (2 times from unlocked, 6 when locked,
     // kRatioSwitch if it is a related tempo)
     if (candidateCount_ > 0 && close(est, candidate_)) {
       candidate_ = (candidate_ * candidateCount_ + est) / (candidateCount_ + 1);
@@ -301,7 +321,7 @@ bool BpmDetector::update() {
     }
     float known = bpm_ > 0 ? bpm_ : memory_;
     bool isProtected = known > 0 && agreed_ >= kEstablished && related(candidate_, known);
-    int needed = isProtected ? kRatioSwitch : bpm_ == 0 ? 2 : 3;
+    int needed = isProtected ? kRatioSwitch : bpm_ == 0 ? 2 : 6;
     if (candidateCount_ >= needed) {
       bpm_ = candidate_;
       candidateCount_ = 0;

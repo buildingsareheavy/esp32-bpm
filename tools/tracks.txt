@@ -6,5 +6,6 @@ sandstorm     | ytsearch1:Darude Sandstorm official audio                | 136
 still-dre     | ytsearch1:Dr. Dre Still D.R.E. official audio            | 93
 firestarter   | ytsearch1:The Prodigy Firestarter official audio         | 141
 hold-your-colour | ytsearch1:Pendulum Hold Your Colour official audio    | 174
-pain          | https://www.youtube.com/watch?v=tYBiHFBA-B0             | 0
+pain          | https://www.youtube.com/watch?v=tYBiHFBA-B0             | 128
 passion       | https://www.youtube.com/watch?v=fcpj1j31jWc             | 0
+silverio      | https://www.youtube.com/watch?v=dEjbUYYmfhI             | 158

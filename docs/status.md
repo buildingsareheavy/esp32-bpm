@@ -8,11 +8,11 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 - Stage 5 (BPM on screen): screen code running; not signed off.
 
 ### What the firmware does now
-- Samples GPIO34 at 8000 Hz (median-of-3 spike filter). Detector in `lib/bpm_detector/` (bass + mid + high onsets), screen in `src/display.cpp` (its own task on core 0).
+- Samples GPIO34 at 8000 Hz (median-of-3 spike filter). Detector in `lib/bpm_detector/` (bass + mid + high onsets), screen in `src/display.cpp`; screen and tempo estimate each have a task on core 0.
 - Silence = whole-signal RMS below 25 counts (idle is ~13). Beat dot uses bass onsets only.
 - A tempo at a simple ratio (4/5, 2/3, 1/2...) of an established lock needs ~8 s to replace it.
 - Screen: BPM (`---` = no lock, blinking = holding last value), beat dot, 2.5 s waveform, input level bar with % / CLIP.
-- Serial: Teleplot-format lines (`lo hi bpm conf level rate rms bass drawms updus`).
+- Serial: Teleplot-format lines (`lo hi bpm conf level rate rms bass drawms updus gapus`).
 
 ### Measured (bench on full tracks; board spot checks)
 | Track | Listed (from memory) | Reads | Time locked |
@@ -25,7 +25,7 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 | Firestarter | 141 | 141.5 | 1% (breakbeat) |
 | Hold Your Colour | 174 | 87 / 116 / 174 | 69% locked, mostly wrong |
 
-- Tempo estimate takes about 4.4 ms. Screen about 20 fps.
+- Tempo estimate takes about 7 ms. Screen about 20 fps.
 - Beat dot confirmed by user (before the multi-band change).
 
 ## What the user asked for
@@ -42,9 +42,16 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 - Bench time locked: Silverio 6 -> 56% (reads 107, **user should verify by tapping**), Flirts 93% (120.5), Pain 20 -> 50% (128, matches Beatport), Still D.R.E. 86%, Levels 84%, Firestarter 1 -> 51%.
 - Board: all three user songs get a reading. Silverio's first one came about 24 s into the clip; Pain dropped out again after ~10 s.
 - Regressions/limits: Sandstorm shows 91/109 for part of one section; Silverio shows 158 for ~9 s; Hold Your Colour still mostly wrong.
-- Tempo estimate now takes ~7 ms (was 4) and runs in the sampling loop, stalling sampling each 0.5 s. Move it to its own task.
+- Tempo estimate (~7 ms) now runs in its own task on core 0 from a snapshot (`snapshot()` + `process()`). Longest sampling gap 7.5 -> 1.2 ms (serial `gapus`). **Not committed yet; user to check.**
 - Settings were tuned on the same 10 songs they are measured on; test new ones.
 - Screen: IN number now shows the peak of the last second.
+
+## Speed and Silverio round (2026-12-17, **not committed yet**)
+- User: screen good; Silverio is 158 (read 107); slow to sync (compared with realtime-bpm-analyzer.com).
+- Slow sync cause: the jump from silence to music made one huge onset that swamped the history for 8 s. Onsets are now capped (0.7). Also: first estimate after 2 s, 4 estimates/s, confidence corrected for short history.
+- 158: its strongest repeat is 79 BPM, just under the range. Now searches down to 70 and doubles.
+- Board, mid-song start: Silverio, Passion, Pain, Levels all show a reading in about 2.5 s. Bench: Silverio 158 for 100% of readings. 18 PC tests pass.
+- First value can be off by 1-2 BPM and settles. Filtered intros (Still D.R.E., One More Time) still take 25-30 s from the start of the file.
 
 ## Next steps, in order
 1. User checks on hardware: BPM with their own music, beat dot, screen. Then sign off stages 4 and 5, tick roadmap, tag `v0.1`.

@@ -30,7 +30,7 @@ static void play(BpmDetector& d, float bpm, float seconds, float amp, bool busy 
       x += 0.5f * amp * std::sin(2 * 3.14159f * 45 * h) * std::exp(-h / 0.12f);  // bass note
     }
     d.addSample(CENTER + x + noise(rng));
-    if (i % 4000 == 3999) d.update();  // twice a second, like the firmware
+    if (i % 2000 == 1999) d.update();  // four times a second, like the firmware
   }
 }
 
@@ -39,7 +39,7 @@ static void silence(BpmDetector& d, float seconds, float noiseLevel) {
   int n = (int)(seconds * FS);
   for (int i = 0; i < n; i++) {
     d.addSample(CENTER + noise(rng));
-    if (i % 4000 == 3999) d.update();
+    if (i % 2000 == 1999) d.update();
   }
 }
 
@@ -105,7 +105,7 @@ void test_locks_without_bass() {
   for (int i = 0; i < 15 * FS; i++) {
     float k = std::fmod(i / FS, beat);
     d.addSample(CENTER + 200 * std::sin(2 * 3.14159f * 600 * k) * std::exp(-k / 0.05f) + noise(rng));
-    if (i % 4000 == 3999) d.update();
+    if (i % 2000 == 1999) d.update();
   }
   TEST_ASSERT_FLOAT_WITHIN(0.5f, 100, d.bpm());
 }
@@ -120,6 +120,22 @@ void test_ignores_short_related_tempo() {
   TEST_ASSERT_FLOAT_WITHIN(0.5f, 100, d.bpm());
 }
 
+// Music starting after silence is a huge jump in level; it must not delay the first lock.
+void test_locks_quickly_after_silence() {
+  BpmDetector d(FS);
+  d.setSilenceRms(25);
+  silence(d, 5, 8);
+  play(d, 128, 4, 400);
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, 128, d.bpm());
+}
+
+// A strong repeat just below the range (79 = half of 158) must be found and doubled.
+void test_doubles_tempo_just_below_range() {
+  BpmDetector d(FS);
+  play(d, 79, 12, 400, false);
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 158, d.bpm());
+}
+
 // Once locked, beat() fires once per beat, shortly after each kick starts.
 void test_beat_flag_follows_kicks() {
   BpmDetector d(FS);
@@ -128,7 +144,7 @@ void test_beat_flag_follows_kicks() {
   for (int i = 0; i < 16 * FS; i++) {  // 16 s at 120 BPM; count the last 6 s = 12 beats
     float k = std::fmod(i / FS, 0.5f);
     d.addSample(CENTER + 400 * std::sin(2 * 3.14159f * 55 * k) * std::exp(-k / 0.08f) + noise(rng));
-    if (i % 4000 == 3999) d.update();
+    if (i % 2000 == 1999) d.update();
     if (d.beat() && i >= 10 * FS) {
       beats++;
       if (k > 0.06f) late++;  // more than 60 ms after the kick
@@ -145,7 +161,7 @@ void test_no_beats_in_silence() {
   int beats = 0;
   for (int i = 0; i < 10 * FS; i++) {
     d.addSample(CENTER + noise(rng));
-    if (i % 4000 == 3999) d.update();
+    if (i % 2000 == 1999) d.update();
     if (d.beat()) beats++;
   }
   TEST_ASSERT_EQUAL_INT(0, beats);
@@ -166,6 +182,8 @@ int main() {
   RUN_TEST(test_unlocks_when_music_stops);
   RUN_TEST(test_holds_bpm_through_breakdown);
   RUN_TEST(test_locks_without_bass);
+  RUN_TEST(test_locks_quickly_after_silence);
+  RUN_TEST(test_doubles_tempo_just_below_range);
   RUN_TEST(test_ignores_short_related_tempo);
   RUN_TEST(test_beat_flag_follows_kicks);
   RUN_TEST(test_no_beats_in_silence);

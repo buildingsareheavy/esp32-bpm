@@ -50,3 +50,9 @@
 - Fixed a false 100.8 in the "Levels" breakdown (4/5 of 126): related tempos now need ~8 s to take over.
 - Board matches the bench on Levels, One More Time and Still D.R.E.; idle reads no BPM.
 - Still weak: breakbeats and drum and bass.
+
+## 2026-12-17: Stage 4, user songs and speed
+
+- R1 changed 22k -> 4.7k (about 2x signal).
+- Better onset clean-up for weaker rhythms; tempo estimate moved to core 0.
+- Fixed slow first lock (about 8 s -> 2.5 s) and Silverio reading 107 instead of 158.
