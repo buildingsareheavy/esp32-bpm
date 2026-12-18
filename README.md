@@ -17,9 +17,14 @@ Real-time BPM detector on an ESP32. Early prototype for a larger DJ controller/m
 | SCK  | GPIO22 |
 | SDA  | GPIO21 |
 
+| Button | ESP32 (other leg to GND) |
+| ------ | ------ |
+| RANGE  | GPIO25 |
+| TAP    | GPIO26 |
+
 Power the OLED from 3V3. ESP32 GPIO pins are not 5 V tolerant.
 
-The analog audio input is documented in [docs/circuit.md](docs/circuit.md).
+The analog audio input and passthrough jack are documented in [docs/circuit.md](docs/circuit.md).
 
 ## Build and upload
 
@@ -43,14 +48,15 @@ Then log out and back in.
 - `platformio.ini`: environments and library dependencies
 - `src/main.cpp`: sampling and main loop
 - `src/display.cpp`: OLED screen
+- `src/buttons.cpp`: RANGE and TAP buttons
 - `lib/bpm_detector/`: portable BPM detector
 - `test/`: PC unit tests (`pio test -e native`)
-- `tools/`: serial check and test-track scripts
+- `tools/`: serial check, test-track download, PC bench (`tools/bench/run.sh`)
 
 ## Docs
 
 - [Status](docs/status.md): where the project is and what's next
-- [Roadmap](docs/roadmap.md): v0.1 scope, stages, what's out of scope
+- [Roadmap](docs/roadmap.md): stages done and what comes later
 - [Input circuit](docs/circuit.md)
 - [Hardware on hand](docs/hardware.md)
 - [Build log](docs/log.md)

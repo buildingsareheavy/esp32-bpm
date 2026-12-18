@@ -14,26 +14,29 @@ Current progress and next steps: [status.md](status.md).
 
 Tag the commit `v0.1` when all five work.
 
-## Not in v0.1
+## After v0.1
 
-- Second OLED (input source and signal level)
-- 3.5 mm passthrough (done 2026-12-17)
-- DJ gear input
-- Source select button
-- Rotary encoder controls (BPM range, menu)
-- TAP button (done 2026-12-17)
-- Beat LED
-- MIDI clock out
-- Mic module
-- LiPo battery with boost converter
-- Custom PCB
-- Teensy 4.1 port
-- RCA/XLR
+- [x] 3.5 mm passthrough (v0.2)
+- [x] TAP button (v0.2)
+- [x] BPM range button (v0.2)
+- [ ] Headphone volume / detector preamp
+- [ ] RCA / 1/4" connectors, DJ gear input
+- [ ] Second OLED (input source and signal level)
+- [ ] Source select button
+- [ ] Rotary encoder controls (menu)
+- [ ] Beat LED
+- [ ] Mic module
+- [ ] LiPo battery with boost converter
+- [ ] Custom PCB
+- [ ] Teensy 4.1 port
+- [ ] XLR
+
+MIDI clock out: not wanted (2026-12-17).
 
 ## Decisions
 
 - Filtering is done in software. The hardware low-pass is a side effect of the 100 nF at the pin.
-- Passthrough, when added, is a second jack wired in parallel with the input. No circuit change.
+- Passthrough is a second jack wired in parallel with the input. No circuit change.
 - Long-term tap point: a master/booth/REC out rather than a headphone out.
 - Input is mono from Tip only. L/R mixing can come later.
 - Second OLED, when added, goes on the ESP32's second I2C bus (no multiplexer), since all the OLEDs are fixed at 0x3C.

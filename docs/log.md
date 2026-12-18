@@ -68,3 +68,4 @@
 - RANGE and TAP buttons (GPIO25/26); ranges 80-180, 58-115, 98-195.
 - New screen layout.
 - 3.5 mm passthrough jack wired in parallel; confirmed working.
+- Added the `/handoff` command and brought all docs up to date. Tagged `v0.2`.

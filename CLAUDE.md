@@ -21,10 +21,11 @@ Wants to review and understand what's happening, and not waste credits.
 - After a stage: add a dated entry to docs/log.md, tick docs/roadmap.md, then suggest a commit.
 
 ## Architecture
-3.5 mm Tip -> conditioning circuit -> ADC1 GPIO34 -> BPM detection -> SH1106 OLED (I2C 0x3C, SDA 21, SCL 22).
+3.5 mm Tip -> conditioning circuit -> ADC1 GPIO34 -> BPM detection -> SH1106 OLED (I2C 0x3C, SDA 21, SCL 22). Buttons on GPIO25 (range) and 26 (tap). A second jack passes the audio through.
 - `bpm_detector.h/.cpp`: no Arduino includes (to be reused on a Teensy 4.1). Sampling code is hardware-specific and lives elsewhere.
-- Code: `lib/bpm_detector/` (portable), `src/main.cpp` (sampling, 8 kHz), `src/display.cpp` (screen).
-- Detection: bass envelope -> onsets -> autocorrelation of ~8 s -> smoothing. Target DJ/electronic tempos. Filtering in software.
+- Code: `lib/bpm_detector/` (portable), `src/main.cpp` (sampling, 8 kHz), `src/display.cpp` (screen), `src/buttons.cpp`.
+- Sample with `readAudio()`, not `analogRead()` (too slow in some builds; BPM reads high). Check serial `rate` = 8000 after firmware changes.
+- Detection: bass/mid/high envelopes -> onsets -> autocorrelation of ~8 s -> smoothing. Target DJ/electronic tempos. Filtering in software.
 
 ## Commands
 `pio` is not on PATH; use `~/.platformio/penv/bin/pio`.
@@ -33,3 +34,5 @@ Wants to review and understand what's happening, and not waste credits.
 - Check live serial data: `~/.platformio/penv/bin/python tools/serial_check.py /dev/ttyUSB0` (ask me to close Teleplot/monitor first).
 - Stop test tones with Ctrl+C (Ctrl+Z leaves them alive).
 - Unit-test bpm_detector on the PC: `~/.platformio/penv/bin/pio test -e native`.
+- Run the detector on real songs: `tools/fetch_tracks.sh`, then `tools/bench/run.sh`. Do this before and after detector changes.
+- `/handoff` (before starting a new chat): update docs, commit, push.
