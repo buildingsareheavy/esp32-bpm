@@ -17,11 +17,11 @@ Tag the commit `v0.1` when all five work.
 ## Not in v0.1
 
 - Second OLED (input source and signal level)
-- 3.5 mm passthrough
+- 3.5 mm passthrough (done 2026-12-17)
 - DJ gear input
 - Source select button
 - Rotary encoder controls (BPM range, menu)
-- TAP button
+- TAP button (done 2026-12-17)
 - Beat LED
 - MIDI clock out
 - Mic module

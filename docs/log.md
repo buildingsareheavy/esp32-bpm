@@ -62,3 +62,9 @@
 - Added a faint, blinking early guess; history now clears after 2 s of silence.
 - Found the sampling rate could drop to 7433 Hz (BPM 7.5% high) with some code layouts; the ADC is now read straight from its registers.
 - User signed off v0.1.
+
+## 2026-12-17: Buttons, screen layout, passthrough
+
+- RANGE and TAP buttons (GPIO25/26); ranges 80-180, 58-115, 98-195.
+- New screen layout.
+- 3.5 mm passthrough jack wired in parallel; confirmed working.

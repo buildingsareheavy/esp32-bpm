@@ -82,7 +82,6 @@ void loop() {
   static uint32_t lastRead = micros(), worstGap = 0;  // longest time between two samples
   static Controls controls;
   static bool rangeChanged = false;  // waiting to be given to the detector
-  static uint32_t showRangeUntil = 0;
   static float sumSq = 0;  // for the overall RMS readout
   static int sumCount = 0;
 
@@ -114,7 +113,6 @@ void loop() {
   // buttons, every 1 ms
   if (samples % 8 == 0 && buttonsPoll(controls, millis())) {
     rangeChanged = true;
-    showRangeUntil = millis() + 1500;
   }
   // the detector may only be changed while no estimate is running
   if (rangeChanged && !tempoBusy) {
@@ -142,14 +140,10 @@ void loop() {
     shared.levelPct = pct;
     shared.clipping = millis() < clipUntil;
     shared.lastBeatMs = beatMs;
-    if (controls.tapBpm > 0) {  // the beat dot follows the taps
-      uint32_t period = 60000 / controls.tapBpm;
-      shared.lastBeatMs = millis() - (millis() - controls.tapMs) % period;
-    }
     shared.tapBpm = controls.tapBpm;
+    shared.lastTapMs = controls.tapMs;
     shared.rangeMin = RANGES[controls.range].min;
     shared.rangeMax = RANGES[controls.range].max;
-    shared.showRangeUntil = showRangeUntil;
     portEXIT_CRITICAL(&sharedLock);
 
     Serial.printf(">lo:%d\n>hi:%d\n", lo, hi);

@@ -24,7 +24,7 @@
 8. D1: anode at GPIO34, cathode (banded end) at 3V3
 9. D2: anode at GND, cathode (banded end) at GPIO34
 10. Sleeve -> GND
-11. Ring unconnected in v0.1
+11. Ring: not connected to the detector; it only passes through (see Passthrough)
 
 Node A = junction of R1 and VR1 pin 1. Node B = junction of C1, R4, R5 and R3.
 
@@ -55,6 +55,16 @@ Clockwise on VR1 = louder.
 | --- | --- | --- |
 | RANGE | row 50 -> GPIO25 | row 52 -> blue rail |
 | TAP | row 56 -> GPIO26 | row 58 -> blue rail |
+
+## Passthrough (output jack)
+
+A second 3.5 mm jack in parallel with the input, so audio goes straight through. No parts and no code.
+
+| Output jack lug | Goes to |
+| --- | --- |
+| Tip | row 35 (same row as input Tip and R1) |
+| Ring | row 47, together with the input jack's Ring lug |
+| Sleeve | blue rail |
 
 ## Parts
 

@@ -4,7 +4,7 @@
 
 namespace {
 const uint32_t DEBOUNCE_MS = 30;  // a contact must be steady this long to count
-const uint32_t HOLD_MS = 1000;
+const uint32_t HOLD_MS = 700;
 const uint32_t TAP_TIMEOUT_MS = 2000;  // a longer pause starts a new count
 
 struct Button {
@@ -28,7 +28,6 @@ struct Button {
 
 Button rangeButton{RANGE_PIN}, tapButton{TAP_PIN};
 uint32_t firstTap = 0;
-int taps = 0;
 }  // namespace
 
 void buttonsBegin() {
@@ -38,23 +37,21 @@ void buttonsBegin() {
 
 bool buttonsPoll(Controls& c, uint32_t now) {
   if (tapButton.pressed(now)) {
-    if (taps == 0 || tapButton.downMs - c.tapMs > TAP_TIMEOUT_MS) {
-      taps = 0;
+    if (c.taps == 0 || tapButton.downMs - c.tapMs > TAP_TIMEOUT_MS) {
+      c.taps = 0;
       firstTap = tapButton.downMs;
     }
-    taps++;
+    c.taps++;
     c.tapMs = tapButton.downMs;
-    if (taps >= 4) c.tapBpm = 60000.0f * (taps - 1) / (c.tapMs - firstTap);
+    if (c.taps >= 4) c.tapBpm = 60000.0f * (c.taps - 1) / (c.tapMs - firstTap);
   }
   if (tapButton.down && now - tapButton.downMs >= HOLD_MS) {
     c.tapBpm = 0;
-    taps = 0;
+    c.taps = 0;
   }
 
   if (rangeButton.pressed(now)) {
     c.range = (c.range + 1) % (sizeof RANGES / sizeof RANGES[0]);
-    c.tapBpm = 0;
-    taps = 0;
     return true;
   }
   return false;

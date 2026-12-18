@@ -4,8 +4,8 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 
 ## Where we are
 - **v0.1 done**: stages 1-5 signed off by the user on 2026-12-17, tagged `v0.1`.
-- **In progress (not committed): RANGE and TAP buttons.** Code uploaded (`src/buttons.cpp`, GPIO25/26), 20 PC tests pass; user is wiring them ([circuit.md](circuit.md)). Buttons themselves untested.
-- RANGE cycles 80-180 -> 70-139 -> 91-180. TAP: 4+ taps set the tempo (label TAP), hold 1 s for automatic.
+- RANGE and TAP buttons wired (GPIO25/26, [circuit.md](circuit.md)); user says things look good. First version committed.
+- **Latest, not committed, user to check:** RANGE cycles AUTO (80-180 with folding) -> 58-115 -> 98-195 (rekordbox presets). rekordbox's literal default 70-180 reads Silverio as 79, so AUTO is kept as default. TAP is shown in the right column next to the detected BPM; hold 0.7 s to clear.
 - Display: every unconfirmed number (early guess or holding) is now faint and blinking, and stays until silence.
 
 ### What the firmware does
@@ -29,11 +29,12 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 - Claude may upload firmware and may play test audio from the terminal (yt-dlp / ffplay).
 - Test songs: Claude picks them. The user suggested Donna Summer "I Feel Love" first.
 
-## Next ideas, after v0.1
-1. BPM range select (70-139 / 91-180 / 70-180) with a button: helps half/double errors. Needs wiring.
-2. TAP button.
-3. Drum and bass, breakbeats, filtered intros.
-4. Fixed-rate sampling by hardware (ADC continuous mode) instead of a busy-wait loop.
+## Next
+- Done 2026-12-17: screen layout changes and 3.5 mm passthrough, both confirmed working by the user.
+- Open: user needs Linux at 90%+ for the detector, which is too loud in headphones. Suggested an inline volume control on the headphone side; a detector preamp later.
+1. Audio passthrough (user's pick after the buttons): second 3.5 mm jack in parallel first; RCA / 1/4" later. No MIDI wanted.
+2. Drum and bass, breakbeats, filtered intros.
+3. Fixed-rate sampling by hardware (ADC continuous mode) instead of a busy-wait loop.
 
 ## Test bench
 - `tools/fetch_tracks.sh` downloads `tools/tracks.txt` into `test-audio/` (git-ignored). Uses yt-dlp with Node; occasional 403, rerun.
@@ -46,4 +47,4 @@ Last updated 2026-12-17. Keep this current: it is how a new chat picks up.
 - Links: https://code.soundsoftware.ac.uk/hg/btrack/file/tip/src/BTrack.cpp , https://arxiv.org/pdf/1704.02216 , https://archives.ismir.net/ismir2006/paper/000083.pdf
 
 ## Later ideas
-- Rotary encoder with push for range / menu, beat LED, MIDI clock out.
+- Rotary encoder with push for range / menu, beat LED.

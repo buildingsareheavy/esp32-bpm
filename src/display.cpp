@@ -3,9 +3,9 @@
 #include <U8g2lib.h>
 
 // Layout (128 x 64):
-//   y 0-23   BPM (big) | "BPM" label + beat dot
+//   y 0-25   beat dot + detected BPM (big) | right column: "TAP" + tap dot, tapped tempo
 //   y 26-53  waveform, last 2.56 s, newest on the right (auto-scaled)
-//   y 56-63  input level bar + percentage or CLIP
+//   y 56-63  BPM range | input level bar | percentage or CLIP
 
 static U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
 
@@ -20,32 +20,39 @@ void displayDraw(const Status& s, uint32_t nowMs) {
   char buf[8];
   u8g2.clearBuffer();
 
-  // BPM: solid = locked (or tapped). Faint and blinking = not confirmed: an early guess, or
-  // the last value while there is no clear beat.
+  // detected BPM: solid = locked. Faint and blinking = not confirmed: an early guess, or the
+  // last value while there is no clear beat.
   char big[12];
   bool faint = false;
-  if (nowMs < s.showRangeUntil) snprintf(big, sizeof big, "%d-%d", s.rangeMin, s.rangeMax);
-  else if (s.tapBpm > 0) snprintf(big, sizeof big, "%.1f", s.tapBpm);
-  else if (s.bpm > 0) {
+  if (s.bpm > 0) {
     snprintf(big, sizeof big, "%.1f", s.bpm);
     faint = s.holding;
   } else if (s.guess > 0) {
     snprintf(big, sizeof big, "%.1f", s.guess);
     faint = true;
   } else snprintf(big, sizeof big, "---");
+  const int bigX = 10;  // leaves room for the beat dot
   if (!faint || (nowMs / 300) % 2 == 0) {
     u8g2.setFont(u8g2_font_logisoso22_tn);
-    u8g2.drawStr(0, 23, big);
+    u8g2.drawStr(bigX, 23, big);
     if (faint) {  // the screen is 1-bit, so "faint" = erase every other pixel
       u8g2.setDrawColor(0);
       for (int y = 0; y < 24; y++)
-        for (int x = y & 1; x < 100; x += 2) u8g2.drawPixel(x, y);
+        for (int x = bigX + (y & 1); x < 96; x += 2) u8g2.drawPixel(x, y);
       u8g2.setDrawColor(1);
     }
   }
+  if (nowMs - s.lastBeatMs < 100) u8g2.drawDisc(3, 3, 3);  // beat
+
+  // right column: tapped tempo
+  u8g2.setFont(u8g2_font_5x7_tr);
+  u8g2.drawStr(98, 7, "TAP");
+  if (s.lastTapMs > 0 && nowMs - s.lastTapMs < 100) u8g2.drawDisc(122, 3, 3);
+  char tap[14];
+  if (s.tapBpm > 0) snprintf(tap, sizeof tap, "%.1f", s.tapBpm);
+  else snprintf(tap, sizeof tap, "---");
   u8g2.setFont(u8g2_font_6x10_tr);
-  u8g2.drawStr(105, 9, s.tapBpm > 0 ? "TAP" : "BPM");
-  if (nowMs - s.lastBeatMs < 100) u8g2.drawDisc(113, 17, 4);
+  u8g2.drawStr(98, 18, tap);
 
   // waveform
   const int top = 26, half = 13, mid = top + half;
@@ -72,17 +79,18 @@ void displayDraw(const Status& s, uint32_t nowMs) {
     shownAt = nowMs;
   }
 
+  // bottom row: range, level bar, percentage right-aligned (room for "100%")
   u8g2.setFont(u8g2_font_5x7_tr);
-  u8g2.drawStr(0, 63, "IN");
-  u8g2.drawFrame(12, 57, 82, 7);
-  u8g2.drawBox(13, 58, s.levelPct * 80 / 100, 5);
-  u8g2.drawVLine(12 + 82 * 70 / 100, 55, 2);  // 70% tick
-  if (s.clipping) {
-    if ((nowMs / 250) % 2 == 0) u8g2.drawStr(100, 63, "CLIP");
-  } else {
-    snprintf(buf, sizeof buf, "%d%%", shownPct);
-    u8g2.drawStr(100, 63, buf);
-  }
+  char range[14];
+  snprintf(range, sizeof range, "%d-%d", s.rangeMin, s.rangeMax);
+  u8g2.drawStr(0, 63, range);
+  const int barX = 33, barW = 72;
+  u8g2.drawFrame(barX, 57, barW, 7);
+  u8g2.drawBox(barX + 1, 58, s.levelPct * (barW - 2) / 100, 5);
+  u8g2.drawVLine(barX + barW * 70 / 100, 55, 2);  // 70% tick
+  if (s.clipping) snprintf(buf, sizeof buf, "CLIP");
+  else snprintf(buf, sizeof buf, "%d%%", shownPct);
+  if (!s.clipping || (nowMs / 250) % 2 == 0) u8g2.drawStr(128 - u8g2.getStrWidth(buf), 63, buf);
 
   u8g2.sendBuffer();
 }
